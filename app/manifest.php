@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi 7deee0a.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi a1655dd.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/auth.php' => '9988ed4dd66fc91dc707c0045bc2f39fee0a8d69',
@@ -9,11 +9,11 @@ return [
   'app/expense.php' => '58d68926fe445c259ecdae134d23ae021e04d13f',
   'app/helpers.php' => '362fb74741d7b1209a6a2cd16d9c92055230e662',
   'app/image.php' => 'ddd330974a6f9ecb9131476d544c20419235b743',
-  'app/margin.php' => '99baa1a79829d1ca20768fb45121227c60991e11',
+  'app/margin.php' => '5da29481bfbfa506ef4ff79300549497a275fc43',
   'app/project.php' => 'cb2330d58cfdde7ead15e80e0bdc0981edf505a3',
   'app/security.php' => '51edb7c7a6aec89bf905add08b16004f44f5365d',
   'app/upload.php' => '4dbee2fea3c4ff8e2f770cd71fc7b9597987f7a3',
-  'app/version.php' => '7bd8920d497919b8612d99e6e48be22ec702d595',
+  'app/version.php' => '56e94032f1ce13db35c99b5af4da62f58231348d',
   'app/views/app_footer.php' => '8408e97def6c37706ce8563d1f1e31cc8f8fefd8',
   'app/views/app_header.php' => 'c9e0d4171a05098477916b339cec059e9f54a4d0',
   'app/views/project_card.php' => 'd106ca202b299d253840b856a644667735afa62c',
@@ -35,7 +35,7 @@ return [
   'portal/assets/js/tanggal.js' => '1962337266c163ed7f449e3739932271c621898d',
   'portal/assets/js/unggah.js' => '725fac42604ab6d7abbf576f2bd19ca9521aed78',
   'portal/index.php' => '9d233c2fc1249ca903034d4a6e38c20c368cce76',
-  'portal/kalkulator.php' => 'dfb7646eaffa9c54d0473d4d3e232eeeb073da72',
+  'portal/kalkulator.php' => '59497ff673335a0eddcf3dbb42f36abaf897f3a6',
   'portal/legal.php' => '438a1e276a81b5305c9405741f0a7ccf5da84bd3',
   'portal/login.php' => '2de41ae6e201c714f12bceb241bf14d2d6d4bffc',
   'portal/logout.php' => 'e7fae544d156de0a1e05c03020636594e1b5e34f',
@@ -44,7 +44,7 @@ return [
   'portal/penyimpanan.php' => '4a26e31c301a5202ef2ee99423af00c24663f4f7',
   'portal/pesan.php' => '27456927dcaeaf2e4cb6167a8c5760f062b1029a',
   'portal/proyek-detail.php' => 'a23e07f6643ecd693cf43a4a4a53c17ef9d138c5',
-  'portal/proyek-form.php' => '5cd37875a44ac2926025da8384947fc5b26a6c91',
+  'portal/proyek-form.php' => 'e695975a7ccb5b24076a3c200ff227c4bea73b9b',
   'portal/proyek.php' => 'cb00de5f2d4f97e9b3368056beb757e126e74c92',
   'portal/robots.txt' => '63657cbb7d7086c56b0cd4e5c6999bb683664868',
   'portal/setup.php' => 'bb2ade5455af3741be14c06f987db4a395433a22',

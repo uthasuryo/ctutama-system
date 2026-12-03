@@ -82,7 +82,21 @@ if (is_post()) {
     if ($id) {
         q('UPDATE projects SET ' . implode(', ', array_map(fn($c) => "$c = ?", $cols)) . ' WHERE id = ?', [...array_values($data), $id]);
         log_activity('ubah_proyek', $data['name']);
-        flash('success', 'Proyek diperbarui.');
+        $msg = 'Proyek diperbarui.';
+        // Nilai kontrak berubah → perhitungan margin yang tersimpan ikut dihitung ulang dengan nilai baru (biaya tetap)
+        $calc = project_margin($id);
+        $newCv = (float)($data['contract_value'] ?? 0);
+        if ($calc && $newCv > 0 && abs($newCv - (float)$calc['net_sales']) >= 1) {
+            $in = margin_normalize(json_decode((string)$calc['inputs'], true) ?: []);
+            $in['jual'] = $newCv;
+            $in['jualMode'] = 'ex';
+            $c = margin_save($id, $in, (int)$me['id']);
+            log_activity('simpan_margin', $data['name'] . ' · nilai kontrak baru · net ' . rupiah($c['np']));
+            $msg .= ' Perhitungan margin ikut diperbarui dengan nilai kontrak baru: net profit ' . rupiah($c['np']) . ($c['npm'] !== null ? ' (' . number_format($c['npm'], 1, ',', '.') . '%)' : '') . '.';
+        } elseif ($calc && $data['name'] !== ($p['name'] ?? '')) {
+            margin_save($id, margin_normalize(json_decode((string)$calc['inputs'], true) ?: []), (int)$me['id']);
+        }
+        flash('success', $msg);
     } else {
         $data['created_by'] = $me['id'];
         $cols = array_keys($data);
@@ -128,7 +142,7 @@ require APP_ROOT . '/views/app_header.php';
       <label class="f"><span>Klien / Pemberi kerja</span><input name="client" maxlength="200" value="<?= e($f('client')) ?>"></label>
       <label class="f"><span>Lokasi</span><input name="location" maxlength="200" value="<?= e($f('location')) ?>"></label>
       <label class="f"><span>Nomor kontrak / SPK / PO</span><input name="contract_number" maxlength="120" value="<?= e($f('contract_number')) ?>"></label>
-      <label class="f"><span>Nilai kontrak (Rp)</span><input name="contract_value" inputmode="numeric" data-rupiah value="<?= e($cv) ?>" placeholder="0"></label>
+      <label class="f"><span>Nilai kontrak (Rp, sebelum PPN)</span><input name="contract_value" inputmode="numeric" data-rupiah value="<?= e($cv) ?>" placeholder="0"></label>
       <label class="f"><span>Tanggal mulai</span><input type="date" name="start_date" value="<?= e($f('start_date')) ?>"></label>
       <label class="f"><span>Tanggal selesai</span><input type="date" name="end_date" data-after="start_date" value="<?= e($f('end_date')) ?>"></label>
       <label class="f"><span>Status</span>

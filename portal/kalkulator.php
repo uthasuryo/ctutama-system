@@ -18,18 +18,9 @@ if (is_post()) {
             redirect('kalkulator.php');
         }
         $in = margin_normalize($raw);
-        $in['name'] = $p['name'];
-        $c = margin_calc($in);
-        q('INSERT INTO project_calculations (project_id, tax_year, inputs, net_sales, total_cost, gross_profit, ebt, pph, net_profit, net_margin, withholding, ppn_out, ppn_in, ppn_by_client, is_final, updated_by)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-           ON DUPLICATE KEY UPDATE tax_year=VALUES(tax_year), inputs=VALUES(inputs), net_sales=VALUES(net_sales), total_cost=VALUES(total_cost),
-             gross_profit=VALUES(gross_profit), ebt=VALUES(ebt), pph=VALUES(pph), net_profit=VALUES(net_profit), net_margin=VALUES(net_margin),
-             withholding=VALUES(withholding), ppn_out=VALUES(ppn_out), ppn_in=VALUES(ppn_in), ppn_by_client=VALUES(ppn_by_client),
-             is_final=VALUES(is_final), updated_by=VALUES(updated_by), updated_at=NOW()', [
-            $pid, $in['year'], json_encode($in, JSON_UNESCAPED_UNICODE), round($c['net'], 2), round($c['cost'], 2), round($c['gp'], 2),
-            round($c['ebt'], 2), round($c['pph'], 2), round($c['np'], 2), $c['npm'] !== null ? round($c['npm'], 4) : null,
-            round($c['wh'], 2), round($c['ppnOut'], 2), round($c['ppnIn'], 2), $c['pem'] ? 1 : 0, $c['kon'] ? 1 : 0, $me['id'],
-        ]);
+        $c = margin_save($pid, $in, (int)$me['id']);
+        // Nilai kontrak proyek mengikuti penjualan bersih (DPP) di perhitungan, agar semua halaman menampilkan angka yang sama
+        q('UPDATE projects SET contract_value = ? WHERE id = ?', [round($c['net'], 2), $pid]);
         log_activity('simpan_margin', $p['name'] . ' · net ' . rupiah($c['np']));
         flash('success', 'Perhitungan margin "' . $p['name'] . '" disimpan (tahun pajak ' . $in['year'] . ').');
         redirect('kalkulator.php?proyek=' . $pid);
@@ -122,6 +113,9 @@ require APP_ROOT . '/views/app_header.php';
 </div>
 
 <?php if ($project && $saved): ?>
+  <?php if ($admin && (float)$project['contract_value'] > 0 && abs((float)$project['contract_value'] - (float)$saved['net_sales']) >= 1): ?>
+  <div class="alert alert--error"><?= icon('alert', 18) ?> <span>Nilai kontrak di data proyek (<?= rupiah($project['contract_value']) ?>) berbeda dengan penjualan bersih di perhitungan ini (<?= rupiah($saved['net_sales']) ?>). Klik <b>Simpan perubahan</b> untuk menyamakan nilai kontrak dengan perhitungan.</span></div>
+  <?php endif; ?>
   <div class="alert alert--info"><?= icon('check', 18) ?> <span>Perhitungan tersimpan · terakhir diubah <?= tgl($saved['updated_at'], true) ?><?= $saved['editor'] ? ' oleh ' . e($saved['editor']) : '' ?>.<?= !$admin ? ' Anda bisa mencoba angka lain, tetapi perubahan tidak disimpan.' : '' ?></span></div>
 <?php elseif ($project && !$saved): ?>
   <div class="alert alert--info"><?= icon('alert', 18) ?> <span><?= $admin ? 'Proyek ini belum punya perhitungan. Angka di bawah diisi otomatis dari nilai kontrak dan divisi proyek — sesuaikan biayanya lalu simpan.' : 'Admin belum menyimpan perhitungan untuk proyek ini. Angka di bawah hanya contoh.' ?></span></div>

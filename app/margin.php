@@ -233,3 +233,26 @@ function project_margin(int $projectId): ?array
 {
     return q_one('SELECT * FROM project_calculations WHERE project_id = ?', [$projectId]);
 }
+
+
+/**
+ * Hitung lalu simpan perhitungan margin sebuah proyek (insert atau timpa).
+ * Dipakai kalkulator dan form proyek (saat nilai kontrak diubah).
+ */
+function margin_save(int $projectId, array $in, ?int $userId): array
+{
+    $p = q_one('SELECT name FROM projects WHERE id = ?', [$projectId]);
+    $in['name'] = $p['name'] ?? ($in['name'] ?? '');
+    $c = margin_calc($in);
+    q('INSERT INTO project_calculations (project_id, tax_year, inputs, net_sales, total_cost, gross_profit, ebt, pph, net_profit, net_margin, withholding, ppn_out, ppn_in, ppn_by_client, is_final, updated_by)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+       ON DUPLICATE KEY UPDATE tax_year=VALUES(tax_year), inputs=VALUES(inputs), net_sales=VALUES(net_sales), total_cost=VALUES(total_cost),
+         gross_profit=VALUES(gross_profit), ebt=VALUES(ebt), pph=VALUES(pph), net_profit=VALUES(net_profit), net_margin=VALUES(net_margin),
+         withholding=VALUES(withholding), ppn_out=VALUES(ppn_out), ppn_in=VALUES(ppn_in), ppn_by_client=VALUES(ppn_by_client),
+         is_final=VALUES(is_final), updated_by=VALUES(updated_by), updated_at=NOW()', [
+        $projectId, $in['year'], json_encode($in, JSON_UNESCAPED_UNICODE), round($c['net'], 2), round($c['cost'], 2), round($c['gp'], 2),
+        round($c['ebt'], 2), round($c['pph'], 2), round($c['np'], 2), $c['npm'] !== null ? round($c['npm'], 4) : null,
+        round($c['wh'], 2), round($c['ppnOut'], 2), round($c['ppnIn'], 2), $c['pem'] ? 1 : 0, $c['kon'] ? 1 : 0, $userId,
+    ]);
+    return $c;
+}
