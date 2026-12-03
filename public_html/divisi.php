@@ -12,6 +12,7 @@ $count = (int)q_val("SELECT COUNT(*) FROM projects WHERE division = ? AND status
 
 $pageTitle = 'Divisi ' . $d['name'] . ' — PT Candaka Tiga Utama';
 $pageDesc  = $d['intro'];
+$canonQuery = 'd=' . $slug;
 $activeNav = 'divisi';
 $bodyClass = 'is-division';
 require APP_ROOT . '/views/public_header.php';

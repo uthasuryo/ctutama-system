@@ -49,6 +49,7 @@ $_SESSION['_contact_t'] = time();
 $preDiv = old('division', $_GET['divisi'] ?? '');
 
 $pageTitle = 'Kontak — PT Candaka Tiga Utama';
+$pageDesc  = 'Hubungi PT Candaka Tiga Utama untuk konsultasi dan penawaran konstruksi, pengadaan barang, atau teknologi informasi. ' . (config('company')['address'] . ', ' . config('company')['city']) . '.';
 $activeNav = 'kontak';
 require APP_ROOT . '/views/public_header.php';
 ?>

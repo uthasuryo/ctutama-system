@@ -8,6 +8,7 @@ header('Cache-Control: no-store');
 
 $pageTitle = 'Halaman tidak ditemukan — PT Candaka Tiga Utama';
 $pageDesc  = 'Halaman yang Anda cari tidak tersedia.';
+$noindex   = true;
 $bodyClass = 'is-404';
 $activeNav = '';
 require APP_ROOT . '/views/public_header.php';

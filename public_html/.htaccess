@@ -24,6 +24,11 @@ RedirectMatch 404 "(?i)/\.(?!well-known/)"
   RewriteRule .* - [F,L]
 </IfModule>
 
+# Peta situs untuk mesin pencari
+<IfModule mod_rewrite.c>
+  RewriteRule ^sitemap\.xml$ sitemap.php [L]
+</IfModule>
+
 # Bila folder portal suatu saat berada di dalam public_html, hanya boleh dibuka lewat portal.ctutama.com
 <IfModule mod_rewrite.c>
   RewriteCond %{HTTP_HOST} !^portal\. [NC]

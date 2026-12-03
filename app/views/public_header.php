@@ -4,6 +4,10 @@ $pageTitle = $pageTitle ?? config('app_name');
 $pageDesc  = $pageDesc ?? 'PT Candaka Tiga Utama — mitra terpadu bidang Konstruksi, Pengadaan Barang, dan Teknologi Informasi. Berkedudukan di Kota Bandung, Jawa Barat.';
 $activeNav = $activeNav ?? '';
 $c = config('company');
+// Alamat kanonik: tanpa parameter selain ?d= (halaman divisi)
+$canonPath = basename(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '');
+$canonPath = $canonPath === 'index.php' ? '' : $canonPath;
+$canonical = site_url($canonPath . (isset($canonQuery) ? '?' . $canonQuery : ''));
 ?><!DOCTYPE html>
 <html lang="id">
 <head>
@@ -11,9 +15,20 @@ $c = config('company');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($pageTitle) ?></title>
 <meta name="description" content="<?= e($pageDesc) ?>">
+<?php if (!empty($noindex)): ?><meta name="robots" content="noindex"><?php else: ?><link rel="canonical" href="<?= e($canonical) ?>"><?php endif; ?>
+
 <meta property="og:title" content="<?= e($pageTitle) ?>">
 <meta property="og:description" content="<?= e($pageDesc) ?>">
 <meta property="og:type" content="website">
+<meta property="og:url" content="<?= e($canonical) ?>">
+<meta property="og:site_name" content="<?= e($c['legal_name']) ?>">
+<meta property="og:locale" content="id_ID">
+<meta property="og:image" content="<?= e(site_url('assets/img/og-image.jpg')) ?>">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<?php if (!empty($structuredData)): ?><script type="application/ld+json"><?= json_encode($structuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+<?php endif; ?>
 <meta name="theme-color" content="#0E1A24">
 <link rel="icon" type="image/png" href="<?= asset('img/favicon.png') ?>">
 <link rel="apple-touch-icon" href="<?= asset('img/apple-touch-icon.png') ?>">

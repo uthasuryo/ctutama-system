@@ -6,6 +6,21 @@ $stats = q_one("SELECT COUNT(*) total, SUM(status='selesai') selesai, SUM(status
 $featured = q_all('SELECT * FROM projects WHERE is_public = 1 ORDER BY COALESCE(end_date, start_date, created_at) DESC LIMIT 6');
 
 $pageTitle = 'PT Candaka Tiga Utama — Konstruksi · Pengadaan Barang · Teknologi Informasi';
+$co = config('company');
+// Data terstruktur agar Google mengenali nama, logo, alamat, dan kontak perusahaan
+$structuredData = [
+    '@context' => 'https://schema.org',
+    '@type' => 'Organization',
+    'name' => $co['legal_name'],
+    'alternateName' => 'CTU',
+    'url' => site_url(''),
+    'logo' => site_url('assets/img/logo-ctu.png'),
+    'image' => site_url('assets/img/og-image.jpg'),
+    'email' => $co['email'],
+    'telephone' => $co['phone'],
+    'address' => ['@type' => 'PostalAddress', 'streetAddress' => $co['address'], 'addressLocality' => 'Kota Bandung', 'addressRegion' => 'Jawa Barat', 'postalCode' => preg_replace('/\D/', '', substr($co['city'], -6)), 'addressCountry' => 'ID'],
+    'knowsAbout' => ['Konstruksi', 'Pengadaan Barang', 'Teknologi Informasi'],
+];
 $activeNav = 'home';
 $bodyClass = 'is-home';
 require APP_ROOT . '/views/public_header.php';
