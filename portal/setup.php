@@ -86,5 +86,6 @@ $checks = [
       <button class="btn btn--primary btn--block" <?= $keyReady ? '' : 'disabled' ?>>Buat Akun Admin</button>
     </form>
   </main>
+<script src="<?= asset('js/sandi.js') ?>" defer></script>
 </body>
 </html>

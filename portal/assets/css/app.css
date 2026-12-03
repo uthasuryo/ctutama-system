@@ -204,6 +204,7 @@ img { max-width: 100%; }
 .form { display: grid; gap: 14px; }
 .f { display: grid; gap: 6px; margin: 0; }
 .f > span { font-weight: 700; font-size: .82rem; }
+.f > span.pw, .f > span.dp { font-weight: inherit; font-size: inherit; }
 .f input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), .f textarea, .f select { width: 100%; font: inherit; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #FCFBF9; transition: .15s; }
 .f input:focus, .f textarea:focus, .f select:focus { outline: 0; border-color: var(--blue); background: #fff; box-shadow: 0 0 0 3px rgba(41, 170, 227, .14); }
 .f input[type=range] { accent-color: var(--blue); width: 100%; }
@@ -854,3 +855,13 @@ html.dd-lock, html.dd-lock body { overflow: hidden; }
   .side-info .kv dd.big { font-size: 1.1rem; }
   .backlink { margin-bottom: 8px; }
 }
+
+/* Kolom kata sandi dengan tombol mata */
+.pw { position: relative; display: block; }
+.f .pw input { padding-right: 48px; width: 100%; }
+.pw input::-ms-reveal, .pw input::-ms-clear { display: none; }
+.pw__eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 10px; cursor: pointer; }
+.pw__eye:hover { color: var(--ink); background: #F2EFEA; }
+.pw__eye:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.pw__eye[aria-pressed="true"] { color: var(--blue); }
+.pw__caps { color: var(--amber); font-weight: 700; font-size: .76rem; }

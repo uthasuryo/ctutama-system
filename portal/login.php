@@ -58,5 +58,6 @@ if (is_post()) {
       <button class="btn btn--primary btn--block">Masuk</button>
     </form>
   </main>
+<script src="<?= asset('js/sandi.js') ?>" defer></script>
 </body>
 </html>
