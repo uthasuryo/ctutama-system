@@ -307,9 +307,20 @@ require APP_ROOT . '/views/app_header.php';
     <h2><?= e($p['name']) ?></h2>
     <p class="muted"><?= e($p['code'] ?: '') ?><?= $p['code'] && $p['client'] ? ' · ' : '' ?><?= e($p['client'] ?: '') ?></p>
     <div class="progress"><div class="bar"><i style="width:<?= (int)$p['progress'] ?>%"></i></div><b><?= (int)$p['progress'] ?>%</b></div>
+    <?php if ($per = periode($p['start_date'], $p['end_date'])): ?><p class="phero__per"><?= icon('calendar', 14) ?> <?= e($per) ?><?= $duration ? ' · ' . $duration . ' hari' : '' ?></p><?php endif; ?>
+    <!-- Angka utama (HP): langsung terlihat tanpa scroll -->
+    <div class="phero__kpi">
+      <a href="<?= url($self('ringkasan', 'info')) ?>"><small>Kontrak</small><b><?= $p['contract_value'] ? rupiah($p['contract_value'], true) : '–' ?></b></a>
+      <a href="<?= url('kalkulator.php?proyek=' . $id) ?>"><small>Net margin</small><?php if ($calc): ?><b class="<?= $calc['net_profit'] < 0 ? 'neg' : 'pos' ?>"><?= $calc['net_margin'] !== null ? number_format((float)$calc['net_margin'], 1, ',', '.') . '%' : '–' ?></b><?php else: ?><b class="muted"><?= $admin ? 'Hitung' : '–' ?></b><?php endif; ?></a>
+      <?php if ($admin || $p['costs_visible_to_investor']): ?>
+        <a href="<?= url($admin ? $self('biaya') : $self('ringkasan', 'biaya')) ?>"><small>Biaya</small><b><?= rupiah($xt['total'], true) ?></b></a>
+      <?php else: ?>
+        <a href="<?= url($self('dokumen')) ?>"><small>Dokumen</small><b><?= $ck['done'] ?>/<?= $ck['total'] ?></b></a>
+      <?php endif; ?>
+    </div>
   </div>
   <?php if ($admin): ?>
-    <div class="phero__act"><a class="btn btn--line" href="<?= url('proyek-form.php?id=' . $id) ?>"><?= icon('edit', 17) ?> Ubah</a></div>
+    <div class="phero__act"><a class="btn btn--line" href="<?= url('proyek-form.php?id=' . $id) ?>" aria-label="Ubah proyek"><?= icon('edit', 17) ?> <span>Ubah</span></a></div>
   <?php endif; ?>
 </section>
 
@@ -583,7 +594,7 @@ require APP_ROOT . '/views/app_header.php';
 
   <!-- ============ Kolom samping (di HP hanya tampil di tab Ringkasan) ============ -->
   <div class="stack side-info">
-    <section class="card">
+    <section class="card" id="info">
       <h3 class="card__title">Info proyek</h3>
       <dl class="kv">
         <div><dt>Nilai kontrak</dt><dd class="big"><?= rupiah($p['contract_value']) ?></dd></div>
@@ -616,7 +627,7 @@ require APP_ROOT . '/views/app_header.php';
     </section>
 
     <?php if ($admin || $p['costs_visible_to_investor']): ?>
-      <section class="card">
+      <section class="card" id="biaya">
         <div class="card__head"><h3><?= icon('file', 18) ?> Biaya proyek</h3><?php if ($admin): ?><a class="link" href="<?= url($self('biaya')) ?>">Rincian →</a><?php endif; ?></div>
         <div class="mcard__big"><?= rupiah($xt['total']) ?></div>
         <p class="muted small"><?= $admin ? $xt['count'] . ' transaksi tercatat' : 'Total biaya yang sudah dikeluarkan untuk proyek ini' ?></p>

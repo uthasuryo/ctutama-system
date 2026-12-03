@@ -55,10 +55,43 @@ require APP_ROOT . '/views/app_header.php';
     <option value="<?= e($qs(['tahun' => ''])) ?>">Semua tahun</option>
     <?php foreach ($years as $y): ?><option value="<?= e($qs(['tahun' => $y['y']])) ?>" <?= $year == $y['y'] ? 'selected' : '' ?>><?= e($y['y']) ?></option><?php endforeach; ?>
   </select>
-  <?php if ($admin): ?><a class="btn btn--primary" href="<?= url('proyek-form.php' . ($div ? '?divisi=' . $div : '')) ?>"><?= icon('plus', 18) ?> Proyek Baru</a><?php endif; ?>
+  <?php if ($admin): ?><a class="btn btn--primary fab-m" href="<?= url('proyek-form.php' . ($div ? '?divisi=' . $div : '')) ?>" aria-label="Proyek baru"><?= icon('plus', 18) ?> <span>Proyek Baru</span></a><?php endif; ?>
 </div>
 
-<section class="card card--flush">
+<?php if ($projects): ?>
+<p class="lsum"><b><?= count($projects) ?> proyek</b><?php if ($sum > 0): ?> · nilai kontrak <?= rupiah($sum) ?><?php endif; ?></p>
+
+<!-- Tampilan kartu (HP) -->
+<ul class="pcards">
+  <?php foreach ($projects as $p): $d = divisions()[$p['division']]; $per = periode($p['start_date'], $p['end_date']); ?>
+    <li>
+      <a class="pcard" href="<?= url('proyek-detail.php?id=' . $p['id']) ?>" style="--dc:<?= e($d['color']) ?>">
+        <span class="pcard__top">
+          <span class="divmark"><?= icon($d['icon'], 17) ?></span>
+          <span class="pcard__name">
+            <b><?= e($p['name']) ?></b>
+            <small><?= e($p['client'] ?: $d['name']) ?><?= $p['code'] ? ' · ' . e($p['code']) : '' ?></small>
+          </span>
+          <span class="pcard__go" aria-hidden="true">›</span>
+        </span>
+        <span class="pcard__state">
+          <span class="status status--<?= e($p['status']) ?>"><?= e(project_statuses()[$p['status']]) ?></span>
+          <?php if ($p['status'] === 'berjalan'): ?><span class="pcard__prog"><span class="bar bar--sm"><i style="width:<?= (int)$p['progress'] ?>%"></i></span><b><?= (int)$p['progress'] ?>%</b></span><?php endif; ?>
+          <?php if ($admin && $p['is_public']): ?><span class="tag tag--blue"><?= icon('globe', 12) ?> Publik</span><?php endif; ?>
+          <?php if ($per): ?><small class="pcard__per"><?= e($per) ?></small><?php endif; ?>
+        </span>
+        <span class="pcard__stats">
+          <span><small>Nilai kontrak</small><b><?= $p['contract_value'] ? rupiah($p['contract_value'], true) : '–' ?></b></span>
+          <span><small>Net margin</small><?php if ($p['net_margin'] !== null): ?><b class="<?= $p['net_profit'] < 0 ? 'neg' : 'pos' ?>"><?= number_format((float)$p['net_margin'], 1, ',', '.') ?>%</b><?php else: ?><b class="muted">–</b><?php endif; ?></span>
+          <span><small>Dokumen</small><b><?= (int)$p['docs'] ?></b></span>
+        </span>
+      </a>
+    </li>
+  <?php endforeach; ?>
+</ul>
+<?php endif; ?>
+
+<section class="card card--flush <?= $projects ? 'ptable' : '' ?>">
   <?php if ($projects): ?>
     <div class="tablewrap">
       <table class="table table--click">

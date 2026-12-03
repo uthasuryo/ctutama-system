@@ -156,7 +156,7 @@ function rupiah($n, bool $short = false): string
     }
     $n = (float)$n;
     if ($short) {
-        $f = fn($v) => preg_replace('/,0$/', '', number_format($v, 1, ',', '.'));
+        $f = fn($v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',');
         if ($n >= 1e12) return 'Rp ' . $f($n / 1e12) . ' T';
         if ($n >= 1e9)  return 'Rp ' . $f($n / 1e9) . ' M';
         if ($n >= 1e6)  return 'Rp ' . $f($n / 1e6) . ' jt';
@@ -173,6 +173,18 @@ function parse_rupiah(?string $v): ?float
     $v = str_replace('.', '', $v);
     $v = str_replace(',', '.', $v);
     return is_numeric($v) ? (float)$v : null;
+}
+
+/** Periode ringkas: "10 Jan – 30 Jun 2026" (tahun sama) atau lengkap bila beda tahun. */
+function periode($start, $end): string
+{
+    if (!$start && !$end) return '';
+    if (!$end) return 'Mulai ' . tgl($start);
+    if (!$start) return 's.d. ' . tgl($end);
+    $a = tgl($start);
+    $b = tgl($end);
+    if (substr($a, -4) === substr($b, -4)) $a = substr($a, 0, -5);
+    return $a . ' – ' . $b;
 }
 
 function tgl($date, bool $withTime = false): string
@@ -331,6 +343,7 @@ function icon(string $name, int $size = 20): string
         'menu'   => '<path d="M4 7h16M4 12h16M4 17h16"/>',
         'x'      => '<path d="M6 6l12 12M18 6L6 18"/>',
         'check'  => '<path d="M5 12l5 5 9-10"/>',
+        'calendar' => '<rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
         'clock'  => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
         'alert'  => '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.5"/>',
         'chart'  => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
