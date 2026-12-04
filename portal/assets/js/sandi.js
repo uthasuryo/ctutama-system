@@ -6,13 +6,13 @@
 
   document.querySelectorAll('input[type=password]').forEach(inp => {
     const wrap = document.createElement('span');
-    wrap.className = 'pw';
+    wrap.className = 'pwx';
     inp.before(wrap);
     wrap.append(inp);
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'pw__eye';
+    btn.className = 'pwx__eye';
     btn.innerHTML = EYE;
     btn.setAttribute('aria-label', 'Tampilkan kata sandi');
     btn.setAttribute('aria-pressed', 'false');
@@ -20,7 +20,7 @@
     wrap.append(btn);
 
     const caps = document.createElement('small');
-    caps.className = 'pw__caps';
+    caps.className = 'pwx__caps';
     caps.textContent = '⇪ Caps Lock aktif';
     caps.hidden = true;
     (wrap.closest('.f') || wrap).append(caps);

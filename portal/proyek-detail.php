@@ -306,7 +306,7 @@ require APP_ROOT . '/views/app_header.php';
     </div>
     <h2><?= e($p['name']) ?></h2>
     <p class="muted"><?= e($p['code'] ?: '') ?><?= $p['code'] && $p['client'] ? ' · ' : '' ?><?= e($p['client'] ?: '') ?></p>
-    <div class="progress"><div class="bar"><i style="width:<?= (int)$p['progress'] ?>%"></i></div><b><?= (int)$p['progress'] ?>%</b></div>
+    <?php if ($p['status'] !== 'peluang'): ?><div class="progress"><div class="bar"><i style="width:<?= (int)$p['progress'] ?>%"></i></div><b><?= (int)$p['progress'] ?>%</b></div><?php endif; ?>
     <?php if ($per = periode($p['start_date'], $p['end_date'])): ?><p class="phero__per"><?= icon('calendar', 14) ?> <?= e($per) ?><?= $duration ? ' · ' . $duration . ' hari' : '' ?></p><?php endif; ?>
     <!-- Angka utama (HP): langsung terlihat tanpa scroll -->
     <div class="phero__kpi">
@@ -323,6 +323,22 @@ require APP_ROOT . '/views/app_header.php';
     <div class="phero__act"><a class="btn btn--line" href="<?= url('proyek-form.php?id=' . $id) ?>" aria-label="Ubah proyek"><?= icon('edit', 17) ?> <span>Ubah</span></a></div>
   <?php endif; ?>
 </section>
+
+<?php $offer = offer_get($id); ?>
+<?php if ($offer && can_view_offer($id, $offer)): $on = offer_numbers($offer, offer_calc($id)); ?>
+  <a class="offerband offerband--<?= e($offer['status']) ?>" href="<?= url(($admin ? 'penawaran.php?proyek=' : 'investasi-detail.php?id=') . $id) ?>">
+    <span class="offerband__ic"><?= icon('trend', 20) ?></span>
+    <span class="offerband__txt"><b><?= $admin ? 'Penawaran investasi · ' . e(offer_statuses()[$offer['status']][0]) : ($offer['status'] === 'dibuka' ? 'Proyek ini sedang mencari modal' : 'Penawaran investasi · ' . e(offer_statuses()[$offer['status']][0])) ?></b>
+      <small><?= $on['ready'] ? 'Perkiraan imbal hasil ' . e(pct_range($on['roiLow'], $on['roiHigh'])) . ' dalam ±' . e(months_h($on['months'])) . ' · ' : '' ?>modal <?= rupiah((float)$offer['capital_needed'], true) ?></small></span>
+    <span class="offerband__go"><?= $admin ? 'Atur' : 'Lihat ringkasan' ?> →</span>
+  </a>
+<?php elseif ($admin && !in_array($p['status'], ['selesai', 'batal'], true)): ?>
+  <a class="offerband offerband--empty" href="<?= url('penawaran.php?proyek=' . $id) ?>">
+    <span class="offerband__ic"><?= icon('trend', 20) ?></span>
+    <span class="offerband__txt"><b>Butuh modal untuk proyek ini?</b><small>Buat penawaran investasi yang mudah dipahami investor.</small></span>
+    <span class="offerband__go">Buat penawaran →</span>
+  </a>
+<?php endif; ?>
 
 <nav class="ptabs" aria-label="Bagian proyek">
   <?php foreach ($tabs as $k => $label):

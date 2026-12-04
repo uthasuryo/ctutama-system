@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/_boot.php';
 
-$projects = q_all('SELECT * FROM projects WHERE is_public = 1 ORDER BY COALESCE(end_date, start_date, created_at) DESC');
+$projects = q_all('SELECT * FROM projects WHERE is_public = 1 AND status NOT IN (\'peluang\', \'batal\') ORDER BY COALESCE(end_date, start_date, created_at) DESC');
 $active = isset(divisions()[$_GET['d'] ?? '']) ? $_GET['d'] : 'all';
 
 $pageTitle = 'Portofolio Proyek — PT Candaka Tiga Utama';

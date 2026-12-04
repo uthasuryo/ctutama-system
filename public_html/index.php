@@ -3,7 +3,7 @@ require __DIR__ . '/_boot.php';
 
 $c = config('company');
 $stats = q_one("SELECT COUNT(*) total, SUM(status='selesai') selesai, SUM(status='berjalan') berjalan FROM projects WHERE status <> 'batal'") ?? [];
-$featured = q_all('SELECT * FROM projects WHERE is_public = 1 ORDER BY COALESCE(end_date, start_date, created_at) DESC LIMIT 6');
+$featured = q_all('SELECT * FROM projects WHERE is_public = 1 AND status NOT IN (\'peluang\', \'batal\') ORDER BY COALESCE(end_date, start_date, created_at) DESC LIMIT 6');
 
 $pageTitle = 'PT Candaka Tiga Utama — Konstruksi · Pengadaan Barang · Teknologi Informasi';
 $co = config('company');

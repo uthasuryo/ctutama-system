@@ -24,9 +24,13 @@ if ($search !== '') {
 }
 $projects = q_all('SELECT p.*, c.net_margin, c.net_profit, (SELECT COUNT(*) FROM project_documents d WHERE d.project_id = p.id' . ($admin ? '' : ' AND d.visible_to_investor = 1') . ') docs
                    FROM projects p LEFT JOIN project_calculations c ON c.project_id = p.id' . $join . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . '
-                   ORDER BY FIELD(p.status, \'berjalan\', \'persiapan\', \'tertunda\', \'selesai\', \'batal\'), COALESCE(p.start_date, p.created_at) DESC', $params);
+                   ORDER BY FIELD(p.status, \'berjalan\', \'persiapan\', \'peluang\', \'tertunda\', \'selesai\', \'batal\'), COALESCE(p.start_date, p.created_at) DESC', $params);
 $years = q_all('SELECT DISTINCT YEAR(COALESCE(start_date, created_at)) y FROM projects ORDER BY y DESC');
-$sum = array_sum(array_map(fn($p) => (float)$p['contract_value'], $projects));
+// Nilai kontrak hanya dari proyek yang sudah jadi; peluang dihitung terpisah sebagai pipeline
+$isDeal = fn($p) => !in_array($p['status'], ['peluang', 'batal'], true);
+$sum = array_sum(array_map(fn($p) => (float)$p['contract_value'], array_filter($projects, $isDeal)));
+$pipe = array_filter($projects, fn($p) => $p['status'] === 'peluang');
+$pipeSum = array_sum(array_map(fn($p) => (float)$p['contract_value'], $pipe));
 
 $qs = fn(array $over) => '?' . http_build_query(array_filter(array_merge(['divisi' => $div, 'status' => $status, 'q' => $search, 'tahun' => $year], $over)));
 
@@ -59,7 +63,7 @@ require APP_ROOT . '/views/app_header.php';
 </div>
 
 <?php if ($projects): ?>
-<p class="lsum"><b><?= count($projects) ?> proyek</b><?php if ($sum > 0): ?> · nilai kontrak <?= rupiah($sum) ?><?php endif; ?></p>
+<p class="lsum"><b><?= count($projects) ?> proyek</b><?php if ($sum > 0): ?> · nilai kontrak <?= rupiah($sum, true) ?><?php endif; ?><?php if ($pipe): ?> · <?= count($pipe) ?> peluang<?= $pipeSum > 0 ? ' (' . rupiah($pipeSum, true) . ')' : '' ?><?php endif; ?></p>
 
 <!-- Tampilan kartu (HP) -->
 <ul class="pcards">

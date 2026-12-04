@@ -3,11 +3,18 @@
 $me = current_user();
 $active = $active ?? '';
 $unread = $me['role'] === 'admin' ? (int)q_val('SELECT COUNT(*) FROM contact_messages WHERE is_read = 0') : 0;
+// Lencana menu Investasi: minat baru (admin) / peluang terbuka yang belum ditanggapi (investor)
+$invBadge = $me['role'] === 'admin'
+    ? (int)q_val("SELECT COUNT(*) FROM project_interests WHERE status = 'baru'")
+    : (int)q_val("SELECT COUNT(*) FROM project_offers o JOIN project_investors pi ON pi.project_id = o.project_id AND pi.user_id = ?
+                  LEFT JOIN project_interests i ON i.project_id = o.project_id AND i.user_id = pi.user_id
+                  WHERE o.status = 'dibuka' AND i.id IS NULL", [$me['id']]);
 $menu = [
     ['index.php', 'dashboard', 'Dasbor', 'home', false],
+    ['investasi.php', 'investasi', 'Investasi', 'trend', false],
     ['proyek.php', 'proyek', 'Proyek', 'folder', false],
     ['legal.php', 'legal', 'Dokumen Legal', 'shield', false],
-    ['kalkulator.php', 'kalkulator', 'Kalkulator Margin', 'calc', false],
+    ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Kalkulator Margin' : 'Rincian Perhitungan', 'calc', false],
     ['pengeluaran.php', 'pengeluaran', 'Pengeluaran', 'wallet', true],
     ['pesan.php', 'pesan', 'Pesan Masuk', 'mail', true],
     ['pengguna.php', 'pengguna', 'Pengguna', 'users', true],
@@ -15,6 +22,8 @@ $menu = [
     ['sistem.php', 'sistem', 'Info Sistem', 'chip', true],
     ['aktivitas.php', 'aktivitas', 'Log Aktivitas', 'clock', true],
 ];
+// Admin: Proyek di atas Investasi; investor: Investasi lebih dulu
+if ($me['role'] === 'admin') [$menu[1], $menu[2]] = [$menu[2], $menu[1]];
 ?><!DOCTYPE html>
 <html lang="id">
 <head>
@@ -41,6 +50,7 @@ $menu = [
         <a href="<?= url('' . $href) ?>" class="<?= $active === $key ? 'is-active' : '' ?>">
           <?= icon($ic, 19) ?><span><?= e($label) ?></span>
           <?php if ($key === 'pesan' && $unread): ?><em class="badge"><?= $unread ?></em><?php endif; ?>
+          <?php if ($key === 'investasi' && $invBadge): ?><em class="badge"><?= $invBadge ?></em><?php endif; ?>
         </a>
       <?php endforeach; ?>
     </nav>

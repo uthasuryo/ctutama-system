@@ -6,7 +6,7 @@ header('Cache-Control: public, max-age=3600');
 
 $lastProject = null;
 try {
-    $lastProject = q_one('SELECT MAX(COALESCE(updated_at, created_at)) AS t FROM projects WHERE is_public = 1')['t'] ?? null;
+    $lastProject = q_one('SELECT MAX(COALESCE(updated_at, created_at)) AS t FROM projects WHERE is_public = 1 AND status NOT IN (\'peluang\', \'batal\')')['t'] ?? null;
 } catch (Throwable $e) {
 }
 $mtime = fn(string $file) => date('Y-m-d', @filemtime(__DIR__ . '/' . $file) ?: time());

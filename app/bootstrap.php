@@ -5,7 +5,7 @@ define('APP_ROOT', __DIR__);
 
 // Deploy manual: pastikan semua file inti ada sebelum dimuat, agar paket yang belum lengkap
 // menghasilkan pesan yang jelas, bukan halaman kosong/error 500.
-const CORE_FILES = ['security.php', 'helpers.php', 'db.php', 'auth.php', 'upload.php', 'image.php', 'project.php', 'expense.php', 'margin.php'];
+const CORE_FILES = ['security.php', 'helpers.php', 'db.php', 'auth.php', 'upload.php', 'image.php', 'project.php', 'expense.php', 'margin.php', 'offer.php'];
 $__missing = array_values(array_filter(CORE_FILES, fn($f) => !is_file(APP_ROOT . '/' . $f)));
 if ($__missing) {
     http_response_code(500);
@@ -64,6 +64,7 @@ require APP_ROOT . '/image.php';
 require APP_ROOT . '/project.php';
 require APP_ROOT . '/expense.php';
 require APP_ROOT . '/margin.php';
+require APP_ROOT . '/offer.php';
 if (is_file(APP_ROOT . '/version.php')) $GLOBALS['APP_VERSION'] = require APP_ROOT . '/version.php';
 
 function config(string $key, $default = null)

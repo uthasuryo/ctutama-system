@@ -7,7 +7,7 @@ if (!isset($all[$slug])) {
     not_found();
 }
 $d = $all[$slug];
-$projects = q_all('SELECT * FROM projects WHERE is_public = 1 AND division = ? ORDER BY COALESCE(end_date, start_date, created_at) DESC LIMIT 9', [$slug]);
+$projects = q_all('SELECT * FROM projects WHERE is_public = 1 AND status NOT IN (\'peluang\', \'batal\') AND division = ? ORDER BY COALESCE(end_date, start_date, created_at) DESC LIMIT 9', [$slug]);
 $count = (int)q_val("SELECT COUNT(*) FROM projects WHERE division = ? AND status <> 'batal'", [$slug]);
 
 $pageTitle = 'Divisi ' . $d['name'] . ' — PT Candaka Tiga Utama';

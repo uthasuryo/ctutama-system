@@ -184,8 +184,8 @@ function annual_normalize(array $in): array
 /** Buat tabel/kolom yang belum ada bila database dipasang dari versi lama. */
 function ensure_schema(): void
 {
-    if (!empty($_SESSION['_schema_v6'])) return;
-    $need = ['project_calculations', 'security_events', 'media_optimized', 'project_albums', 'project_checklist', 'expenses'];
+    if (!empty($_SESSION['_schema_v7'])) return;
+    $need = ['project_calculations', 'security_events', 'media_optimized', 'project_albums', 'project_checklist', 'expenses', 'project_offers', 'project_interests'];
     $have = (int)q_val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (' . implode(',', array_fill(0, count($need), '?')) . ')', $need);
     if ($have < count($need)) {
         db()->exec(file_get_contents(dirname(APP_ROOT) . '/database/schema.sql'));
@@ -199,7 +199,11 @@ function ensure_schema(): void
     if (!$hasCostCol) {
         db()->exec('ALTER TABLE projects ADD COLUMN costs_visible_to_investor TINYINT(1) NOT NULL DEFAULT 0 AFTER is_public');
     }
-    $_SESSION['_schema_v6'] = true;
+    $statusType = (string)q_val("SELECT column_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'projects' AND column_name = 'status'");
+    if ($statusType && !str_contains($statusType, "'peluang'")) {
+        db()->exec("ALTER TABLE projects MODIFY status ENUM('peluang','persiapan','berjalan','selesai','tertunda','batal') NOT NULL DEFAULT 'berjalan'");
+    }
+    $_SESSION['_schema_v7'] = true;
 }
 
 /**
