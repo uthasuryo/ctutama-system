@@ -1390,12 +1390,16 @@ html.mp-lock .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 @media print {
   @page { size: A4 landscape; margin: 14mm; }
-  body { background: #fff !important; }
-  .side, .side__scrim, .top, .noprint, .flash, .alert, footer.foot { display: none !important; }
+  html, body { background: #fff !important; height: auto !important; min-height: 0 !important; }
+  /* Tinggi minimal 100vh = tinggi layar (di HP lebih tinggi dari kertas) → memicu halaman kosong ke-2 */
+  .shell, .main { display: block !important; min-height: 0 !important; height: auto !important; }
+  .side, .side__scrim, .top, .noprint, .flash, .alert, .toast, footer.foot, .dp-scrim, .dp-pop, .dd-scrim { display: none !important; }
   .main, .content, .wrap { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .xpdoc__foot { break-inside: avoid; }
   .xpdoc { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
   .xptable { font-size: 9.5pt; }
   .xptable thead { display: table-header-group; }
+  .xptable tfoot { display: table-row-group; }
   .xptable tr { break-inside: avoid; }
   .xptable a { text-decoration: none; }
 }
