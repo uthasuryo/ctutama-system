@@ -245,7 +245,8 @@
     }
     p.text.setCustomValidity(msg);
     p.wrap.classList.toggle('is-invalid', !!msg);
-    if (p.hint) { p.hint.textContent = msg || (d ? HARI[d.getDay()] : ''); p.hint.classList.toggle('is-err', !!msg); }
+    if (p.hint) { p.hint.textContent = msg; p.hint.classList.toggle('is-err', !!msg); }
+    if (p.day) p.day.textContent = d && !msg ? HARI[d.getDay()] : '';
   }
 
   function commitTyped(p) {
@@ -288,7 +289,11 @@
     let hint = null;
     if (field) { hint = document.createElement('small'); hint.className = 'dp-hint'; field.append(hint); }
 
-    const p = { hidden: inp, text, wrap, icon, required, label, hint, after: null, afterLabel: '', presets: [] };
+    // Nama hari tampil di dalam kolom (bukan baris tambahan di bawah) agar tinggi kolom sejajar
+    const day = document.createElement('span');
+    day.className = 'dp-day-name'; day.setAttribute('aria-hidden', 'true');
+    icon.before(day);
+    const p = { hidden: inp, text, wrap, icon, required, label, hint, day, after: null, afterLabel: '', presets: [] };
     pickers.push(p);
     setValue(p, fromIso(inp.value), true);
 

@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi ddaaca8.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi caea4ab.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/auth.php' => '9988ed4dd66fc91dc707c0045bc2f39fee0a8d69',
@@ -14,7 +14,7 @@ return [
   'app/project.php' => 'cb2330d58cfdde7ead15e80e0bdc0981edf505a3',
   'app/security.php' => '51edb7c7a6aec89bf905add08b16004f44f5365d',
   'app/upload.php' => '4dbee2fea3c4ff8e2f770cd71fc7b9597987f7a3',
-  'app/version.php' => '71496adceef51c8edd932e565b8296cbd1bc70dc',
+  'app/version.php' => '2cc78596f1f4730ad7317dbd8ee19875de10bb8b',
   'app/views/app_footer.php' => 'af4a014485dcecd6df9c4c2a8ff1ff320ad5712d',
   'app/views/app_header.php' => 'b23229dbf07b95c43d8bd38d7809f606ae32b487',
   'app/views/margin_panel.php' => 'dcf2806efd4005f64bcf4fb7f127d500afb3fa01',
@@ -28,7 +28,7 @@ return [
   'portal/_boot.php' => 'acf633864107a2d0d48a9d841482456884fad9e9',
   'portal/aktivitas.php' => '4dc85b4632fb80bb4a757658b40fc0badf650720',
   'portal/akun.php' => '7ea4bd5f55c4a89f221ca62e1b1c819046fa5ca2',
-  'portal/assets/css/app.css' => '5bbcf89bdd7d34d46624021857b72f9483613632',
+  'portal/assets/css/app.css' => '3b6382d67d9045e2b90afb41bb9247f39e17b7ef',
   'portal/assets/img/apple-touch-icon.png' => 'f456d334a46d4583fa0cfe65f6f69b73c5141296',
   'portal/assets/img/favicon.png' => 'f9b57c52213efd4ea6df78dc7f4d218cd4afce5e',
   'portal/assets/img/logo-mark.svg' => 'ca2322d33e902df1619fe9e83bfb68aa16ad0682',
@@ -38,7 +38,7 @@ return [
   'portal/assets/js/margin-calc.js' => '2ef75459d11744deb6c7a66c6c65e85237f483cf',
   'portal/assets/js/margin-panel.js' => '5ecada1bf17a39fb152089a3d718ff3b513dec29',
   'portal/assets/js/sandi.js' => 'c8bd664323dfa447b314f69f51991337af46bdf4',
-  'portal/assets/js/tanggal.js' => '1962337266c163ed7f449e3739932271c621898d',
+  'portal/assets/js/tanggal.js' => '8b585ac10620f393a0e974a37fc9251064f8c988',
   'portal/assets/js/unggah.js' => '725fac42604ab6d7abbf576f2bd19ca9521aed78',
   'portal/index.php' => '8e69d5da4afec5edbbdb07deae91acbd6b772369',
   'portal/investasi-detail.php' => '5b93f56976101c80f360fef1e3671cafb1c26a82',
