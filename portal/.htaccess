@@ -33,8 +33,8 @@ RedirectMatch 404 "(?i)/\.(?!well-known/)"
   Header set X-Content-Type-Options "nosniff"
 </IfModule>
 
-# Batas unggah dokumen (samakan dengan max_upload_mb di config.php).
-# Di Hostinger atur juga lewat hPanel » Konfigurasi PHP website portal.
+# File besar dikirim bertahap (potongan maks. 4 MB), jadi batas ini tidak perlu
+# setinggi ukuran file. Batas ukuran per file diatur di config.php (max_upload_mb).
 <IfModule mod_php.c>
   php_value upload_max_filesize 25M
   php_value post_max_size 110M

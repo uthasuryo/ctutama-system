@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi c2bc4f5.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi bbc87b6.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/auth.php' => '9988ed4dd66fc91dc707c0045bc2f39fee0a8d69',
@@ -14,7 +14,7 @@ return [
   'app/project.php' => 'cb2330d58cfdde7ead15e80e0bdc0981edf505a3',
   'app/security.php' => '51edb7c7a6aec89bf905add08b16004f44f5365d',
   'app/upload.php' => '4dbee2fea3c4ff8e2f770cd71fc7b9597987f7a3',
-  'app/version.php' => '024f77aff76d945bc10d977c2ae10d4f27f31703',
+  'app/version.php' => 'e2e1e2bc03ba0a7c2ac79963f16f4912371eefb7',
   'app/views/app_footer.php' => 'af4a014485dcecd6df9c4c2a8ff1ff320ad5712d',
   'app/views/app_header.php' => 'd6f8849b8bece6096ce70782f786d427ad73a07e',
   'app/views/finance_detail.php' => '6168920ff085c25f385ca92142c9a8eaa2ccde86',
@@ -29,11 +29,11 @@ return [
   'portal/_boot.php' => 'acf633864107a2d0d48a9d841482456884fad9e9',
   'portal/aktivitas.php' => '4dc85b4632fb80bb4a757658b40fc0badf650720',
   'portal/akun.php' => '7ea4bd5f55c4a89f221ca62e1b1c819046fa5ca2',
-  'portal/assets/css/app.css' => 'dd53593532c536f0a0ac65c1f789cb3c57876e8c',
+  'portal/assets/css/app.css' => '429bc782323b150b15cca5f94317b6ab9020e9fa',
   'portal/assets/img/apple-touch-icon.png' => 'f456d334a46d4583fa0cfe65f6f69b73c5141296',
   'portal/assets/img/favicon.png' => 'f9b57c52213efd4ea6df78dc7f4d218cd4afce5e',
   'portal/assets/img/logo-mark.svg' => 'ca2322d33e902df1619fe9e83bfb68aa16ad0682',
-  'portal/assets/js/app.js' => '5e52b5befe015fff15583de0a469187fde926da0',
+  'portal/assets/js/app.js' => '67ed35f4ed525827bc5c4e3728a4c417dbb4ddc9',
   'portal/assets/js/investasi.js' => '9ad39b5a33546b8fe9bc7496fcc45113eea63e13',
   'portal/assets/js/kalkulator.js' => '1f239327f26887def2f20d24556b2e5531096e47',
   'portal/assets/js/margin-calc.js' => '2ef75459d11744deb6c7a66c6c65e85237f483cf',
@@ -55,7 +55,7 @@ return [
   'portal/penyimpanan.php' => '4a26e31c301a5202ef2ee99423af00c24663f4f7',
   'portal/pesan.php' => '27456927dcaeaf2e4cb6167a8c5760f062b1029a',
   'portal/proyek-detail.php' => '827e162f8a0e0041f87d635a1d25bf5ca0dedf16',
-  'portal/proyek-form.php' => 'db7de7f2ec69fc8c0a87334fc2a6d5c3a9df79a9',
+  'portal/proyek-form.php' => 'd4ac20db1c5404190f67ab2429c68527dc85c9a3',
   'portal/proyek.php' => '4e5fe8870e1efab2767fc6f8195f58428ccef369',
   'portal/robots.txt' => '63657cbb7d7086c56b0cd4e5c6999bb683664868',
   'portal/setup.php' => 'c7a32fdd1aaee9a74ef94e5e84385efc753106c7',

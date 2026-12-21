@@ -2,6 +2,14 @@
 require __DIR__ . '/_boot.php';
 $me = require_admin();
 
+/** Nilai kontrak selalu disimpan sebelum PPN. Bila diisi termasuk PPN, dikonversi: nilai / (1 + tarif). */
+function contract_ex(?float $v, string $mode, int $rate): ?float
+{
+    if ($v === null || $v <= 0 || $mode !== 'in') return $v;
+    $rate = in_array($rate, [11, 12], true) ? $rate : 11;
+    return round($v / (1 + $rate / 100));
+}
+
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $p = $id ? q_one('SELECT * FROM projects WHERE id = ?', [$id]) : null;
 if ($id && !$p) {
@@ -36,7 +44,7 @@ if (is_post()) {
         'client'          => nullable(input('client')),
         'location'        => nullable(input('location')),
         'contract_number' => nullable(input('contract_number')),
-        'contract_value'  => parse_rupiah(input('contract_value')),
+        'contract_value'  => contract_ex(parse_rupiah(input('contract_value')), (string)input('cv_mode'), (int)input('cv_ppn')),
         'start_date'      => nullable(input('start_date')),
         'end_date'        => nullable(input('end_date')),
         'status'          => (string)input('status', 'berjalan'),
@@ -72,7 +80,7 @@ if (is_post()) {
 
     if ($errors) {
         flash('error', implode(' ', $errors));
-        keep_old(array_merge($data, ['contract_value' => input('contract_value')]));
+        keep_old(array_merge($data, ['contract_value' => input('contract_value'), 'cv_mode' => input('cv_mode'), 'cv_ppn' => input('cv_ppn')]));
         redirect('proyek-form.php' . ($id ? '?id=' . $id : ''));
     }
 
@@ -115,6 +123,12 @@ if (is_post()) {
 }
 
 $f = fn($k, $d = '') => old($k, $p[$k] ?? $d);
+// Tarif PPN bawaan untuk konversi: ikut perhitungan margin proyek bila ada
+$cvRate = (int)old('cv_ppn', 0) ?: 11;
+if ($p && !old('cv_ppn') && ($pc = project_margin((int)$p['id']))) {
+    $cvRate = (int)((json_decode((string)$pc['inputs'], true) ?: [])['ppn'] ?? 11) === 12 ? 12 : 11;
+}
+$cvMode = old('cv_mode') === 'in' ? 'in' : 'ex';
 $cv = old('contract_value', $p && $p['contract_value'] !== null ? number_format((float)$p['contract_value'], 0, ',', '.') : '');
 
 $pageTitle = $p ? 'Ubah Proyek' : 'Proyek Baru';
@@ -156,7 +170,21 @@ require APP_ROOT . '/views/app_header.php';
       <label class="f"><span>Klien / Pemberi kerja</span><input name="client" maxlength="200" value="<?= e($f('client')) ?>"></label>
       <label class="f"><span>Lokasi</span><input name="location" maxlength="200" value="<?= e($f('location')) ?>"></label>
       <label class="f"><span>Nomor kontrak / SPK / PO</span><input name="contract_number" maxlength="120" value="<?= e($f('contract_number')) ?>"></label>
-      <label class="f"><span>Nilai kontrak (Rp, sebelum PPN)<em class="opt" data-hist-show hidden> · opsional</em></span><input name="contract_value" inputmode="numeric" data-rupiah value="<?= e($cv) ?>" placeholder="0"></label>
+      <div class="f cvfield" data-cv>
+        <label for="cvInput"><span>Nilai kontrak (Rp)<em class="opt" data-hist-show hidden> · opsional</em></span></label>
+        <input id="cvInput" name="contract_value" inputmode="numeric" data-rupiah value="<?= e($cv) ?>" placeholder="0" aria-describedby="cvHint">
+        <div class="cvopt">
+          <div class="rseg" role="radiogroup" aria-label="Nilai yang diisi">
+            <label><input type="radio" name="cv_mode" value="ex" <?= $cvMode === 'ex' ? 'checked' : '' ?>><span>Belum termasuk PPN</span></label>
+            <label><input type="radio" name="cv_mode" value="in" <?= $cvMode === 'in' ? 'checked' : '' ?>><span>Sudah termasuk PPN</span></label>
+          </div>
+          <div class="rseg rseg--sm" role="radiogroup" aria-label="Tarif PPN">
+            <label><input type="radio" name="cv_ppn" value="11" <?= $cvRate === 11 ? 'checked' : '' ?>><span>11%</span></label>
+            <label><input type="radio" name="cv_ppn" value="12" <?= $cvRate === 12 ? 'checked' : '' ?>><span>12%</span></label>
+          </div>
+        </div>
+        <small class="cvhint" id="cvHint" aria-live="polite"></small>
+      </div>
       <label class="f"><span>Tanggal mulai</span><input type="date" name="start_date" value="<?= e($f('start_date')) ?>"></label>
       <label class="f"><span>Tanggal selesai</span><input type="date" name="end_date" data-after="start_date" value="<?= e($f('end_date')) ?>"></label>
       <label class="f" data-hist-hide><span>Status</span>

@@ -1399,3 +1399,20 @@ html.mp-lock .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .xptable tr { break-inside: avoid; }
   .xptable a { text-decoration: none; }
 }
+
+/* ===== Nilai kontrak: termasuk / belum termasuk PPN ===== */
+.cvfield { display: grid; gap: 8px; align-content: start; }
+.cvfield > label span { font-weight: 700; font-size: .82rem; }
+.cvopt { display: flex; gap: 8px; flex-wrap: wrap; }
+.rseg { display: inline-flex; gap: 3px; background: #F2EFEA; border-radius: 10px; padding: 3px; flex: 1 1 auto; min-width: 0; }
+.rseg--sm { flex: none; }
+.rseg label { flex: 1 1 0; min-width: 0; cursor: pointer; }
+.rseg input { position: absolute; opacity: 0; pointer-events: none; }
+.rseg span { display: block; text-align: center; white-space: nowrap; font-size: .8rem; font-weight: 700; color: var(--muted); padding: 7px 10px; border-radius: 8px; transition: .15s; }
+.rseg input:checked + span { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(10, 21, 32, .14); }
+.rseg input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 1px; }
+.cvhint { color: var(--muted); font-size: .8rem; line-height: 1.45; min-height: 1.2em; }
+.cvhint b { color: var(--ink); }
+.cvfield.is-in .cvhint { color: #146A93; }
+.cvfield.is-in .cvhint b { color: #0E5578; }
+@media (max-width: 420px) { .rseg span { padding: 7px 6px; font-size: .76rem; } }

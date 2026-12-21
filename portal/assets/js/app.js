@@ -220,6 +220,30 @@
     inp.addEventListener('input', fmt);
   });
 
+  /* Nilai kontrak: bisa diisi termasuk PPN, dikonversi ke nilai sebelum PPN saat disimpan */
+  const cvBox = document.querySelector('[data-cv]');
+  if (cvBox) {
+    const inp = cvBox.querySelector('input[name=contract_value]');
+    const hint = cvBox.querySelector('.cvhint');
+    const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+    const sync = () => {
+      const v = Number(inp.value.replace(/[^\d]/g, '')) || 0;
+      const inc = (cvBox.querySelector('input[name=cv_mode]:checked') || {}).value === 'in';
+      const rate = Number((cvBox.querySelector('input[name=cv_ppn]:checked') || {}).value || 11);
+      cvBox.classList.toggle('is-in', inc);
+      if (!v) { hint.textContent = inc ? 'Isi nilai sesuai kontrak (sudah termasuk PPN). Sistem menyimpan nilai sebelum PPN.' : ''; return; }
+      if (inc) {
+        const ex = Math.round(v / (1 + rate / 100));
+        hint.innerHTML = 'Disimpan sebagai <b>' + rp(ex) + '</b> sebelum PPN · PPN ' + rate + '% ' + rp(v - ex);
+      } else {
+        hint.textContent = 'PPN ' + rate + '% ' + rp(v * rate / 100) + ' · total tagihan ' + rp(v * (1 + rate / 100));
+      }
+    };
+    cvBox.addEventListener('input', sync);
+    cvBox.addEventListener('change', sync);
+    sync();
+  }
+
   // Slider progres
   document.querySelectorAll('[data-range]').forEach(r => {
     const out = r.closest('.f')?.querySelector('[data-out]');
