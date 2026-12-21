@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi d1549d0.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi b00507f.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/auth.php' => '9988ed4dd66fc91dc707c0045bc2f39fee0a8d69',
@@ -14,7 +14,7 @@ return [
   'app/project.php' => 'cb2330d58cfdde7ead15e80e0bdc0981edf505a3',
   'app/security.php' => '51edb7c7a6aec89bf905add08b16004f44f5365d',
   'app/upload.php' => '4dbee2fea3c4ff8e2f770cd71fc7b9597987f7a3',
-  'app/version.php' => '89b150eac0e7f8e2939c7e4bfc91b3a1d8053746',
+  'app/version.php' => '535084991a9a31a5601152edcdcc48459757482c',
   'app/views/app_footer.php' => 'af4a014485dcecd6df9c4c2a8ff1ff320ad5712d',
   'app/views/app_header.php' => 'd6f8849b8bece6096ce70782f786d427ad73a07e',
   'app/views/finance_detail.php' => '6168920ff085c25f385ca92142c9a8eaa2ccde86',
@@ -29,7 +29,7 @@ return [
   'portal/_boot.php' => 'acf633864107a2d0d48a9d841482456884fad9e9',
   'portal/aktivitas.php' => '4dc85b4632fb80bb4a757658b40fc0badf650720',
   'portal/akun.php' => '7ea4bd5f55c4a89f221ca62e1b1c819046fa5ca2',
-  'portal/assets/css/app.css' => '2d7a41313a00b072e30d3d3f8bdc851e5b118a7f',
+  'portal/assets/css/app.css' => '5397b8fcd81027bf4b8261af83898ae79d40c7b7',
   'portal/assets/img/apple-touch-icon.png' => 'f456d334a46d4583fa0cfe65f6f69b73c5141296',
   'portal/assets/img/favicon.png' => 'f9b57c52213efd4ea6df78dc7f4d218cd4afce5e',
   'portal/assets/img/logo-mark.svg' => 'ca2322d33e902df1619fe9e83bfb68aa16ad0682',

@@ -1389,19 +1389,41 @@ html.mp-lock .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 
 @media print {
-  @page { size: A4 landscape; margin: 14mm; }
-  html, body { background: #fff !important; height: auto !important; min-height: 0 !important; }
+  /* Potret: bawaan browser HP. Lebar kolom tetap agar tabel tidak pernah lebih lebar dari kertas
+     (kalau lebih lebar, browser mengecilkan isi dan salah menghitung batas halaman). */
+  @page { size: A4 portrait; margin: 12mm 12mm 14mm; }
+  html, body { background: #fff !important; height: auto !important; min-height: 0 !important; width: auto !important; }
   /* Tinggi minimal 100vh = tinggi layar (di HP lebih tinggi dari kertas) → memicu halaman kosong ke-2 */
   .shell, .main { display: block !important; min-height: 0 !important; height: auto !important; }
   .side, .side__scrim, .top, .noprint, .flash, .alert, .toast, footer.foot, .dp-scrim, .dp-pop, .dd-scrim { display: none !important; }
-  .main, .content, .wrap { margin: 0 !important; padding: 0 !important; max-width: none !important; }
-  .xpdoc__foot { break-inside: avoid; }
-  .xpdoc { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
-  .xptable { font-size: 9.5pt; }
-  .xptable thead { display: table-header-group; }
-  .xptable tfoot { display: table-row-group; }
-  .xptable tr { break-inside: avoid; }
+  .main, .content, .wrap { margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; }
+  .xpdoc { border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+  .xpdoc__head { padding-bottom: 8px; }
+  .xpdoc__head img { width: 32px; height: auto; }
+  .xpdoc__title { margin-top: 14px; font-size: 13pt; }
+  .xpdoc__sub { margin-bottom: 10px; font-size: 9pt; }
+  .xptable-wrap { overflow: visible !important; }
+  /* Tampilan tabel tetap tabel walau dicetak dari HP (bukan tampilan kartu layar kecil) */
+  .xptable { display: table !important; table-layout: fixed; width: 100% !important; font-size: 8.5pt; line-height: 1.35; }
+  .xptable thead { display: table-header-group !important; }
+  .xptable tbody { display: table-row-group !important; }
+  .xptable tfoot { display: table-row-group !important; }
+  .xptable tr { display: table-row !important; break-inside: avoid; border: 0 !important; padding: 0 !important; margin: 0 !important; }
+  .xptable th, .xptable td, .xptable tfoot td { display: table-cell !important; border: 1px solid #CFCAC3 !important; padding: 5px 6px !important; overflow-wrap: anywhere; }
+  .xptable td::before { content: none !important; }
+  .xptable th { font-size: 7.5pt; }
+  .xptable .num { white-space: normal; }
+  .xptable th:nth-child(1) { width: 6%; }
+  .xptable th:nth-child(2) { width: 30%; }
+  .xptable th:nth-child(3) { width: 17%; }
+  .xptable th:nth-child(4) { width: 10%; }
+  .xptable th:nth-child(5) { width: 12%; }
+  .xptable th:nth-child(6) { width: 13%; }
+  .xptable th:nth-child(7) { width: 12%; }
+  .xptable td:first-child { text-align: center; width: auto !important; }
+  .xptable td.num { text-align: right !important; }
   .xptable a { text-decoration: none; }
+  .xpdoc__foot { break-inside: avoid; margin-top: 18px; font-size: 9pt; }
 }
 
 /* ===== Nilai kontrak: termasuk / belum termasuk PPN ===== */
