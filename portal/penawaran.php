@@ -9,6 +9,10 @@ if (!$p) {
     flash('error', 'Proyek tidak ditemukan.');
     redirect('investasi.php');
 }
+if (!empty($p['is_history'])) {
+    flash('error', 'Proyek riwayat pengalaman tidak bisa ditawarkan ke investor.');
+    redirect('proyek-detail.php?id=' . $id);
+}
 $o = offer_get($id);
 $calc = offer_calc($id);
 $self = 'penawaran.php?proyek=' . $id;
@@ -66,6 +70,21 @@ if (is_post()) {
             flash('success', 'Status minat diperbarui.');
         }
         redirect($self . '#minat');
+    }
+    if ($action === 'delete_offer' && $o) {
+        $kom = q_all("SELECT u.name FROM project_interests i JOIN users u ON u.id = i.user_id WHERE i.project_id = ? AND i.status = 'komitmen' ORDER BY u.name", [$id]);
+        if ($kom) {
+            flash('error', 'Penawaran belum bisa dihapus karena ' . implode(', ', array_column($kom, 'name')) . ' sudah berstatus Komitmen. Ubah dulu statusnya (mis. ke Batal) setelah dibicarakan dengan investor.');
+            redirect($self . '#minat');
+        }
+        $n = (int)q_val('SELECT COUNT(*) FROM project_interests WHERE project_id = ?', [$id]);
+        db()->beginTransaction();
+        q('DELETE FROM project_interests WHERE project_id = ?', [$id]);
+        q('DELETE FROM project_offers WHERE project_id = ?', [$id]);
+        db()->commit();
+        log_activity('hapus_penawaran', $p['name'] . ($n ? " · $n minat ikut dihapus" : ''));
+        flash('success', 'Penawaran investasi untuk ' . $p['name'] . ' dihapus. Proyeknya tetap ada.' . ($n ? ' Jangan lupa kabari investor yang sempat berminat.' : ''));
+        redirect('investasi.php');
     }
     redirect($self);
 }
@@ -198,6 +217,25 @@ require APP_ROOT . '/views/app_header.php';
     <?php endif; ?>
     <a class="link small" href="<?= url('proyek-detail.php?id=' . $id . '#akses') ?>">Atur akses investor →</a>
   </section>
+
+  <?php if ($o):
+    $komit = array_filter($interests, fn($i) => $i['status'] === 'komitmen');
+    $aktif = array_filter($interests, fn($i) => $i['status'] !== 'batal');
+    $msg = 'Hapus penawaran investasi untuk "' . $p['name'] . '"?' . "\n\nProyeknya tetap ada, hanya penawarannya yang dihapus dan hilang dari akun investor.";
+    if ($interests) $msg .= "\n\nMinat yang ikut terhapus:\n" . implode("\n", array_map(fn($i) => '• ' . $i['name'] . ' — ' . rupiah((float)$i['amount']) . ' (' . interest_statuses()[$i['status']] . ')', $interests)) . "\n\nSebaiknya kabari mereka dulu.";
+  ?>
+  <section class="card card--danger" id="hapus">
+    <h3 class="card__title">Tidak jadi ditawarkan?</h3>
+    <?php if ($komit): ?>
+      <p class="small"><?= icon('alert', 15) ?> Belum bisa dihapus: <b><?= e(implode(', ', array_column($komit, 'name'))) ?></b> sudah berstatus <b>Komitmen</b>. Bicarakan dengan investor tersebut, lalu ubah statusnya ke <b>Batal</b> di daftar minat.</p>
+      <button type="button" class="btn btn--danger btn--sm" disabled><?= icon('trash', 16) ?> Hapus penawaran</button>
+    <?php else: ?>
+      <p class="small muted">Penawaran dihapus dari halaman investor. Proyek, dokumen, dan perhitungannya tidak terpengaruh.<?= $aktif ? ' ' . count($aktif) . ' minat investor akan ikut terhapus.' : '' ?></p>
+      <form method="post" data-confirm="<?= e($msg) ?>"><?= csrf_field() ?><input type="hidden" name="action" value="delete_offer"><input type="hidden" name="project_id" value="<?= $id ?>">
+        <button class="btn btn--danger btn--sm"><?= icon('trash', 16) ?> Hapus penawaran</button></form>
+    <?php endif; ?>
+  </section>
+  <?php endif; ?>
 </div>
 </div>
 
