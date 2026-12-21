@@ -9,7 +9,8 @@ if (!$p || !can_view_project($id)) {
     flash('error', 'Proyek tidak ditemukan atau Anda tidak memiliki akses.');
     redirect('proyek.php');
 }
-$tabs = ['ringkasan' => 'Ringkasan', 'dokumen' => 'Dokumen', 'foto' => 'Foto'] + ($admin ? ['biaya' => 'Biaya'] : []);
+$hist = !empty($p['is_history']); // riwayat pengalaman: tanpa checklist, perhitungan, biaya, penawaran
+$tabs = ['ringkasan' => 'Ringkasan', 'dokumen' => 'Dokumen', 'foto' => 'Foto'] + ($admin && !$hist ? ['biaya' => 'Biaya'] : []);
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'ringkasan';
 $self = fn(string $t = 'ringkasan', string $hash = '') => 'proyek-detail.php?id=' . $id . '&tab=' . $t . ($hash ? '#' . $hash : '');
 
@@ -301,14 +302,15 @@ require APP_ROOT . '/views/app_header.php';
   <div class="phero__main">
     <div class="phero__tags">
       <span class="divtag"><?= icon($dv['icon'], 15) ?> <?= e($dv['name']) ?></span>
-      <span class="status status--<?= e($p['status']) ?>"><?= e(project_statuses()[$p['status']]) ?></span>
+      <?php if ($hist): ?><span class="tag tag--hist"><?= icon('award', 13) ?> Riwayat pengalaman</span><?php else: ?><span class="status status--<?= e($p['status']) ?>"><?= e(project_statuses()[$p['status']]) ?></span><?php endif; ?>
       <?php if ($admin && $p['is_public']): ?><span class="tag tag--blue"><?= icon('globe', 13) ?> Tampil di website</span><?php endif; ?>
     </div>
     <h2><?= e($p['name']) ?></h2>
     <p class="muted"><?= e($p['code'] ?: '') ?><?= $p['code'] && $p['client'] ? ' · ' : '' ?><?= e($p['client'] ?: '') ?></p>
-    <?php if ($p['status'] !== 'peluang'): ?><div class="progress"><div class="bar"><i style="width:<?= (int)$p['progress'] ?>%"></i></div><b><?= (int)$p['progress'] ?>%</b></div><?php endif; ?>
+    <?php if ($p['status'] !== 'peluang' && !$hist): ?><div class="progress"><div class="bar"><i style="width:<?= (int)$p['progress'] ?>%"></i></div><b><?= (int)$p['progress'] ?>%</b></div><?php endif; ?>
     <?php if ($per = periode($p['start_date'], $p['end_date'])): ?><p class="phero__per"><?= icon('calendar', 14) ?> <?= e($per) ?><?= $duration ? ' · ' . $duration . ' hari' : '' ?></p><?php endif; ?>
     <!-- Angka utama (HP): langsung terlihat tanpa scroll -->
+    <?php if (!$hist): ?>
     <div class="phero__kpi" data-live="kpi">
       <a href="<?= url($self('ringkasan', 'info')) ?>"><small>Kontrak</small><b><?= $p['contract_value'] ? rupiah($p['contract_value'], true) : '–' ?></b></a>
       <a href="<?= url('kalkulator.php?proyek=' . $id) ?>"<?= $calc ? ' data-fin-open' : ($admin ? ' data-mp-open' : '') ?>><small>Net margin</small><?php if ($calc): ?><b class="<?= $calc['net_profit'] < 0 ? 'neg' : 'pos' ?>"><?= $calc['net_margin'] !== null ? number_format((float)$calc['net_margin'], 1, ',', '.') . '%' : '–' ?></b><?php else: ?><b class="muted"><?= $admin ? 'Hitung' : '–' ?></b><?php endif; ?></a>
@@ -318,6 +320,7 @@ require APP_ROOT . '/views/app_header.php';
         <a href="<?= url($self('dokumen')) ?>"><small>Dokumen</small><b><?= $ck['done'] ?>/<?= $ck['total'] ?></b></a>
       <?php endif; ?>
     </div>
+    <?php endif; ?>
   </div>
   <?php if ($admin): ?>
     <div class="phero__act"><a class="btn btn--line" href="<?= url('proyek-form.php?id=' . $id) ?>" aria-label="Ubah proyek"><?= icon('edit', 17) ?> <span>Ubah</span></a></div>
@@ -325,7 +328,8 @@ require APP_ROOT . '/views/app_header.php';
 </section>
 
 <?php $offer = offer_get($id); ?>
-<?php if ($offer && can_view_offer($id, $offer)): $on = offer_numbers($offer, offer_calc($id)); ?>
+<?php if ($hist): /* riwayat: tanpa penawaran investasi */ ?>
+<?php elseif ($offer && can_view_offer($id, $offer)): $on = offer_numbers($offer, offer_calc($id)); ?>
   <a data-live="offer" class="offerband offerband--<?= e($offer['status']) ?>" href="<?= url(($admin ? 'penawaran.php?proyek=' : 'investasi-detail.php?id=') . $id) ?>">
     <span class="offerband__ic"><?= icon('trend', 20) ?></span>
     <span class="offerband__txt"><b><?= $admin ? 'Penawaran investasi · ' . e(offer_statuses()[$offer['status']][0]) : ($offer['status'] === 'dibuka' ? 'Proyek ini sedang mencari modal' : 'Penawaran investasi · ' . e(offer_statuses()[$offer['status']][0])) ?></b>
@@ -342,18 +346,28 @@ require APP_ROOT . '/views/app_header.php';
 
 <nav class="ptabs" aria-label="Bagian proyek">
   <?php foreach ($tabs as $k => $label):
-    $badge = match ($k) { 'dokumen' => $ck['done'] . '/' . $ck['total'], 'foto' => $photoCount, 'biaya' => $xt['count'] ?: '', default => '' }; ?>
+    $badge = match ($k) { 'dokumen' => $hist ? (count($fileDocs) ?: '') : $ck['done'] . '/' . $ck['total'], 'foto' => $photoCount, 'biaya' => $xt['count'] ?: '', default => '' }; ?>
     <a href="<?= url($self($k)) ?>" class="<?= $tab === $k ? 'is-on' : '' ?>" <?= $tab === $k ? 'aria-current="page"' : '' ?>>
-      <?= e($label) ?><?php if ($badge !== ''): ?> <span class="ptabs__n <?= $k === 'dokumen' && $ck['done'] < $ck['total'] ? 'is-warn' : '' ?>"><?= e((string)$badge) ?></span><?php endif; ?>
+      <?= e($label) ?><?php if ($badge !== ''): ?> <span class="ptabs__n <?= $k === 'dokumen' && !$hist && $ck['done'] < $ck['total'] ? 'is-warn' : '' ?>"><?= e((string)$badge) ?></span><?php endif; ?>
     </a>
   <?php endforeach; ?>
 </nav>
 
-<?php if ($tab === 'ringkasan' && $calc) require APP_ROOT . '/views/finance_detail.php'; ?>
+<?php if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_detail.php'; ?>
 <div class="cols cols--detail" data-tab="<?= e($tab) ?>">
   <div class="stack">
 
 <?php if ($tab === 'ringkasan'): /* ======================= RINGKASAN ======================= */ ?>
+    <?php if ($hist): ?>
+    <section class="card histnote">
+      <span class="histnote__ic"><?= icon('award', 22) ?></span>
+      <div>
+        <h3>Riwayat pengalaman</h3>
+        <p>Proyek ini dicatat sebagai pengalaman perusahaan<?= $p['is_public'] ? ' dan tampil di portofolio website' : '' ?>. Tidak memakai checklist dokumen, perhitungan margin, maupun biaya. Bila dokumennya ditemukan, unggah di tab <a class="link" href="<?= url($self('dokumen')) ?>">Dokumen</a>.</p>
+        <?php if ($admin): ?><a class="link small" href="<?= url('pengalaman.php') ?>">Lihat daftar pengalaman perusahaan →</a><?php endif; ?>
+      </div>
+    </section>
+    <?php else: ?>
     <section class="card">
       <div class="card__head">
         <h3><?= icon('check', 18) ?> Kelengkapan dokumen</h3>
@@ -373,6 +387,7 @@ require APP_ROOT . '/views/app_header.php';
         </ul>
       <?php endif; ?>
     </section>
+    <?php endif; ?>
 
     <section class="card">
       <div class="card__head">
@@ -394,11 +409,16 @@ require APP_ROOT . '/views/app_header.php';
 <?php elseif ($tab === 'dokumen'): /* ======================= DOKUMEN ======================= */ ?>
     <section class="card ck">
       <div class="card__head">
-        <h3>Checklist dokumen <span class="count <?= $ck['done'] < $ck['total'] ? 'count--warn' : 'count--ok' ?>"><?= $ck['done'] ?>/<?= $ck['total'] ?></span></h3>
+        <?php if ($hist): ?><h3>Dokumen <span class="count"><?= count($fileDocs) ?></span></h3>
+        <?php else: ?><h3>Checklist dokumen <span class="count <?= $ck['done'] < $ck['total'] ? 'count--warn' : 'count--ok' ?>"><?= $ck['done'] ?>/<?= $ck['total'] ?></span></h3><?php endif; ?>
         <?php if ($fileDocs): ?><a class="btn btn--line btn--sm" href="<?= url('unduh.php?t=zip&id=' . $id) ?>"><?= icon('download', 16) ?> <span class="hide-sm">Unduh semua</span> ZIP</a><?php endif; ?>
       </div>
 
-      <?php $n = 0; foreach (checklist_stages() as $sk => $sl): $items = $ck['stages'][$sk]; if (!$items) continue; $n++;
+      <?php if ($hist): ?>
+        <p class="muted small">Proyek riwayat tidak memakai checklist. Simpan di sini dokumen yang masih ada, mis. kontrak, BAST, atau surat referensi.</p>
+        <?php if ($fileDocs): ?><ul class="flist flist--flat"><?php foreach ($fileDocs as $d) echo $fileRow($d, 'lain'); ?></ul><?php endif; ?>
+      <?php endif; ?>
+      <?php $n = 0; if (!$hist) foreach (checklist_stages() as $sk => $sl): $items = $ck['stages'][$sk]; if (!$items) continue; $n++;
         $sDone = count(array_filter($items, fn($i) => $i['count'] && !$i['skipped']));
         $sTot = count(array_filter($items, fn($i) => !$i['skipped'] && (!$i['optional'] || $i['count']))); ?>
         <div class="ck__stage">
@@ -444,7 +464,7 @@ require APP_ROOT . '/views/app_header.php';
         </div>
       <?php endforeach; ?>
 
-      <?php if ($ck['others']): ?>
+      <?php if ($ck['others'] && !$hist): ?>
         <div class="ck__stage">
           <h4><span class="ck__n"><?= icon('folder', 13) ?></span> Dokumen lain <small><?= count($ck['others']) ?></small></h4>
           <ul class="flist flist--flat"><?php foreach ($ck['others'] as $d) echo $fileRow($d, 'lain'); ?></ul>
@@ -453,7 +473,7 @@ require APP_ROOT . '/views/app_header.php';
 
       <?php if ($admin): ?>
         <div class="ck__tools">
-          <button type="button" class="btn btn--line btn--sm" data-toggle="addItem"><?= icon('plus', 15) ?> Tambah item checklist</button>
+          <?php if (!$hist): ?><button type="button" class="btn btn--line btn--sm" data-toggle="addItem"><?= icon('plus', 15) ?> Tambah item checklist</button><?php endif; ?>
           <button type="button" class="btn btn--line btn--sm" data-toggle="upOther"><?= icon('upload', 15) ?> Unggah dokumen lain</button>
         </div>
         <form method="post" class="form upbox" id="addItem" hidden>
@@ -623,6 +643,7 @@ require APP_ROOT . '/views/app_header.php';
       </dl>
     </section>
 
+    <?php if (!$hist): ?>
     <section class="card mcard" id="margin" data-live="margin">
       <div class="card__head"><h3><?= icon('calc', 18) ?> Margin &amp; net profit</h3>
         <?php if ($calc): ?><span class="mpill <?= $calc['net_profit'] < 0 ? 'mpill--neg' : '' ?>"><?= $calc['net_margin'] !== null ? number_format((float)$calc['net_margin'], 1, ',', '.') . '%' : '–' ?></span><?php endif; ?>
@@ -660,6 +681,8 @@ require APP_ROOT . '/views/app_header.php';
         <?php endif; ?>
       </section>
     <?php endif; ?>
+
+    <?php endif; /* !hist */ ?>
 
     <?php if ($admin): ?>
       <section class="card" id="akses">

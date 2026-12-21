@@ -13,6 +13,7 @@ $menu = [
     ['index.php', 'dashboard', 'Dasbor', 'home', false],
     ['investasi.php', 'investasi', 'Investasi', 'trend', false],
     ['proyek.php', 'proyek', 'Proyek', 'folder', false],
+    ['pengalaman.php', 'pengalaman', 'Daftar Pengalaman', 'award', true],
     ['legal.php', 'legal', 'Dokumen Legal', 'shield', false],
     ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Kalkulator Margin' : 'Rincian Perhitungan', 'calc', false],
     ['pengeluaran.php', 'pengeluaran', 'Pengeluaran', 'wallet', true],

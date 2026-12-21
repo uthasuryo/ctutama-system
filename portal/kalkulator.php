@@ -83,12 +83,12 @@ if ($tab === 'tahunan') {
     if ($year < 2000 || $year > 2100) $year = (int)date('Y');
     if (!in_array($year, $years, true)) { $years[] = $year; rsort($years); }
     // Hanya proyek yang sudah jadi (bukan peluang / batal) yang masuk perhitungan pajak tahunan
-    $annualRows = q_all("SELECT c.*, p.name, p.division FROM project_calculations c JOIN projects p ON p.id = c.project_id WHERE c.tax_year = ? AND p.status NOT IN ('peluang','batal') ORDER BY p.name", [$year]);
+    $annualRows = q_all("SELECT c.*, p.name, p.division FROM project_calculations c JOIN projects p ON p.id = c.project_id WHERE c.tax_year = ? AND p.status NOT IN ('peluang','batal') AND p.is_history = 0 ORDER BY p.name", [$year]);
     $excluded = q_all("SELECT p.id, p.name, p.status, c.net_sales FROM project_calculations c JOIN projects p ON p.id = c.project_id WHERE c.tax_year = ? AND p.status IN ('peluang','batal') ORDER BY p.status, p.name", [$year]);
     $opsTotal = (float)q_val('SELECT COALESCE(SUM(amount - IF(has_tax_invoice, ppn_amount, 0)), 0) FROM expenses WHERE project_id IS NULL AND YEAR(expense_date) = ?', [$year]);
     $annualIn = annual_normalize(json_decode((string)q_val('SELECT inputs FROM annual_tax_inputs WHERE tax_year = ?', [$year]), true) ?: []);
     $uncalc = (int)q_val("SELECT COUNT(*) FROM projects p LEFT JOIN project_calculations c ON c.project_id = p.id
-                          WHERE c.project_id IS NULL AND p.status NOT IN ('peluang','batal') AND YEAR(COALESCE(p.start_date, p.created_at)) = ?", [$year]);
+                          WHERE c.project_id IS NULL AND p.status NOT IN ('peluang','batal') AND p.is_history = 0 AND YEAR(COALESCE(p.start_date, p.created_at)) = ?", [$year]);
 }
 
 $pageTitle = 'Kalkulator Margin';

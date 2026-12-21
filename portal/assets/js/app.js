@@ -180,6 +180,9 @@
   // Lanjutkan proses bertahap otomatis (mis. kompres foto)
   document.querySelectorAll('form[data-autosubmit]').forEach(f => setTimeout(() => f.submit(), 900));
 
+  // Tombol cetak (CSP melarang onclick inline)
+  document.querySelectorAll('[data-print]').forEach(b => b.addEventListener('click', () => window.print()));
+
   // Konfirmasi sebelum aksi berbahaya
   document.querySelectorAll('form[data-confirm]').forEach(f => {
     f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
@@ -243,6 +246,18 @@
     b.style.width = '0';
     requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = w; }));
   });
+
+  /* Form proyek: jenis entri "Riwayat pengalaman" menyembunyikan isian yang tidak relevan */
+  const histRadios = document.querySelectorAll('input[name=is_history]');
+  if (histRadios.length) {
+    const syncHist = () => {
+      const h = (document.querySelector('input[name=is_history]:checked') || {}).value === '1';
+      document.querySelectorAll('[data-hist-hide]').forEach(el => { el.hidden = h; });
+      document.querySelectorAll('[data-hist-show]').forEach(el => { el.hidden = !h; });
+    };
+    histRadios.forEach(r => r.addEventListener('change', syncHist));
+    syncHist();
+  }
 
   /* Rincian keuangan proyek: buka dari tombol, ingat terbuka/tertutup */
   const FIN_KEY = 'ctu-rincian-open';

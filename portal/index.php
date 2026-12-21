@@ -6,7 +6,7 @@ $admin = $me['role'] === 'admin';
 if ($admin) {
     // Peluang (belum kontrak) dipisah dari proyek yang sudah jadi
     $byDiv = q_all("SELECT division, COUNT(*) n, SUM(status='berjalan') aktif, COALESCE(SUM(contract_value),0) nilai
-                    FROM projects WHERE status NOT IN ('batal','peluang') GROUP BY division");
+                    FROM projects WHERE status NOT IN ('batal','peluang') AND is_history = 0 GROUP BY division");
     $pipe = q_one("SELECT COUNT(*) n, COALESCE(SUM(contract_value),0) nilai FROM projects WHERE status = 'peluang'");
     $newInterests = q_all("SELECT i.*, u.name uname, p.name pname FROM project_interests i JOIN users u ON u.id = i.user_id JOIN projects p ON p.id = i.project_id
                            WHERE i.status = 'baru' ORDER BY i.created_at DESC LIMIT 5");
@@ -21,7 +21,7 @@ if ($admin) {
     $myCommit = (float)q_val("SELECT COALESCE(SUM(amount),0) FROM project_interests WHERE user_id = ? AND status = 'komitmen'", [$me['id']]);
     $byDiv = q_all("SELECT p.division, COUNT(*) n, SUM(p.status='berjalan') aktif, COALESCE(SUM(p.contract_value),0) nilai
                     FROM projects p JOIN project_investors pi ON pi.project_id = p.id AND pi.user_id = ?
-                    WHERE p.status <> 'batal' GROUP BY p.division", [$me['id']]);
+                    WHERE p.status <> 'batal' AND p.is_history = 0 GROUP BY p.division", [$me['id']]);
     $recent = q_all('SELECT p.* FROM projects p JOIN project_investors pi ON pi.project_id = p.id AND pi.user_id = ?
                      ORDER BY COALESCE(p.updated_at, p.created_at) DESC LIMIT 6', [$me['id']]);
     $legalCount = (int)q_val('SELECT COUNT(*) FROM legal_documents WHERE visible_to_investor = 1');

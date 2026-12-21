@@ -44,7 +44,10 @@ if (is_post()) {
         'summary'         => nullable(input('summary')),
         'description'     => nullable(input('description')),
         'is_public'       => input('is_public') ? 1 : 0,
+        'is_history'      => input('is_history') === '1' ? 1 : 0,
     ];
+    // Riwayat pengalaman: proyek lama yang sudah selesai, hanya untuk portofolio
+    if ($data['is_history']) { $data['status'] = 'selesai'; $data['code'] = $data['code'] ?? null; }
     if ($data['status'] === 'selesai') $data['progress'] = 100;
 
     $errors = [];
@@ -124,6 +127,17 @@ require APP_ROOT . '/views/app_header.php';
   <?= csrf_field() ?>
   <input type="hidden" name="id" value="<?= (int)($p['id'] ?? 0) ?>">
 
+  <?php $hist = (string)$f('is_history', $_GET['riwayat'] ?? '0') === '1'; ?>
+  <section class="card">
+    <h3 class="card__title">Jenis entri</h3>
+    <div class="kindpick">
+      <label><input type="radio" name="is_history" value="0" <?= !$hist ? 'checked' : '' ?>>
+        <span><?= icon('folder', 22) ?><b>Proyek</b><small>Dikelola penuh: dokumen, checklist, perhitungan margin, biaya, investor.</small></span></label>
+      <label><input type="radio" name="is_history" value="1" <?= $hist ? 'checked' : '' ?>>
+        <span><?= icon('award', 22) ?><b>Riwayat pengalaman</b><small>Proyek lama yang sudah selesai, untuk portofolio &amp; daftar pengalaman. Tanpa dokumen dan perhitungan.</small></span></label>
+    </div>
+  </section>
+
   <section class="card">
     <h3 class="card__title">Divisi</h3>
     <div class="divpick">
@@ -138,24 +152,24 @@ require APP_ROOT . '/views/app_header.php';
     <h3 class="card__title">Informasi proyek</h3>
     <div class="fgrid fgrid--3">
       <label class="f f--span2"><span>Nama proyek *</span><input name="name" required maxlength="200" value="<?= e($f('name')) ?>"></label>
-      <label class="f"><span>Kode internal</span><input name="code" maxlength="40" value="<?= e($f('code')) ?>" placeholder="CTU-PB-2026-001"></label>
+      <label class="f" data-hist-hide><span>Kode internal</span><input name="code" maxlength="40" value="<?= e($f('code')) ?>" placeholder="CTU-PB-2026-001"></label>
       <label class="f"><span>Klien / Pemberi kerja</span><input name="client" maxlength="200" value="<?= e($f('client')) ?>"></label>
       <label class="f"><span>Lokasi</span><input name="location" maxlength="200" value="<?= e($f('location')) ?>"></label>
       <label class="f"><span>Nomor kontrak / SPK / PO</span><input name="contract_number" maxlength="120" value="<?= e($f('contract_number')) ?>"></label>
-      <label class="f"><span>Nilai kontrak (Rp, sebelum PPN)</span><input name="contract_value" inputmode="numeric" data-rupiah value="<?= e($cv) ?>" placeholder="0"></label>
+      <label class="f"><span>Nilai kontrak (Rp, sebelum PPN)<em class="opt" data-hist-show hidden> · opsional</em></span><input name="contract_value" inputmode="numeric" data-rupiah value="<?= e($cv) ?>" placeholder="0"></label>
       <label class="f"><span>Tanggal mulai</span><input type="date" name="start_date" value="<?= e($f('start_date')) ?>"></label>
       <label class="f"><span>Tanggal selesai</span><input type="date" name="end_date" data-after="start_date" value="<?= e($f('end_date')) ?>"></label>
-      <label class="f"><span>Status</span>
+      <label class="f" data-hist-hide><span>Status</span>
         <select name="status"><?php foreach (project_statuses() as $k => $v): ?><option value="<?= $k ?>" <?= $f('status', 'berjalan') === $k ? 'selected' : '' ?>><?= e($v) ?></option><?php endforeach; ?></select>
       </label>
-      <label class="f f--span2"><span>Progres: <output data-out><?= (int)$f('progress', 0) ?></output>%</span><input type="range" name="progress" min="0" max="100" step="5" value="<?= (int)$f('progress', 0) ?>" data-range></label>
+      <label class="f f--span2" data-hist-hide><span>Progres: <output data-out><?= (int)$f('progress', 0) ?></output>%</span><input type="range" name="progress" min="0" max="100" step="5" value="<?= (int)$f('progress', 0) ?>" data-range></label>
     </div>
     <label class="f"><span>Deskripsi internal</span><textarea name="description" rows="4" placeholder="Lingkup pekerjaan, catatan teknis, kendala…"><?= e($f('description')) ?></textarea></label>
   </section>
 
   <section class="card">
     <h3 class="card__title">Tampilan di website</h3>
-    <label class="switch"><input type="checkbox" name="is_public" value="1" <?= $f('is_public') ? 'checked' : '' ?>><i></i><span>Tampilkan di halaman portofolio publik</span></label>
+    <label class="switch"><input type="checkbox" name="is_public" value="1" <?= ($p ? $f('is_public') : ($f('is_public') || $hist)) ? 'checked' : '' ?>><i></i><span>Tampilkan di halaman portofolio publik</span></label>
     <p class="muted small">Yang tampil di website hanya nama, divisi, klien, lokasi, tahun, ringkasan, dan sampul. Nilai kontrak dan dokumen tidak pernah ditampilkan.</p>
     <div class="fgrid">
       <label class="f"><span>Ringkasan publik (maks. 300 karakter)</span><textarea name="summary" rows="3" maxlength="300"><?= e($f('summary')) ?></textarea></label>

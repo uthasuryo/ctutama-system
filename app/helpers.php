@@ -354,6 +354,7 @@ function icon(string $name, int $size = 20): string
         'menu'   => '<path d="M4 7h16M4 12h16M4 17h16"/>',
         'x'      => '<path d="M6 6l12 12M18 6L6 18"/>',
         'check'  => '<path d="M5 12l5 5 9-10"/>',
+        'award'  => '<circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 8 5-3 5 3-1.5-8"/>',
         'info'   => '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.5v.01"/>',
         'trend'  => '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
         'coins'  => '<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.6-2.4-2.9-5.5-3"/>',

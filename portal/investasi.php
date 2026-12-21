@@ -12,7 +12,7 @@ if ($admin) {
     $recentInterests = q_all('SELECT i.*, u.name uname, p.name pname FROM project_interests i JOIN users u ON u.id = i.user_id JOIN projects p ON p.id = i.project_id
                               WHERE i.status <> "batal" ORDER BY COALESCE(i.updated_at, i.created_at) DESC LIMIT 8');
     $noOffer = q_all("SELECT p.id, p.name, p.status FROM projects p LEFT JOIN project_offers o ON o.project_id = p.id
-                      WHERE o.project_id IS NULL AND p.status NOT IN ('selesai','batal') ORDER BY FIELD(p.status,'peluang','persiapan','berjalan','tertunda'), p.name");
+                      WHERE o.project_id IS NULL AND p.is_history = 0 AND p.status NOT IN ('selesai','batal') ORDER BY FIELD(p.status,'peluang','persiapan','berjalan','tertunda'), p.name");
 }
 
 $pageTitle = 'Investasi';
