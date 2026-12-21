@@ -13,7 +13,9 @@ if (is_post()) {
         $pid = (int)input('project_id', 0);
         $p = q_one('SELECT * FROM projects WHERE id = ?', [$pid]);
         $raw = json_decode((string)($_POST['inputs'] ?? ''), true);
+        $wantJson = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
         if (!$p || !is_array($raw)) {
+            if ($wantJson) json_out(['ok' => false, 'error' => 'Data perhitungan tidak valid.'], 422);
             flash('error', 'Data perhitungan tidak valid.');
             redirect('kalkulator.php');
         }
@@ -22,6 +24,10 @@ if (is_post()) {
         // Nilai kontrak proyek mengikuti penjualan bersih (DPP) di perhitungan, agar semua halaman menampilkan angka yang sama
         q('UPDATE projects SET contract_value = ? WHERE id = ?', [round($c['net'], 2), $pid]);
         log_activity('simpan_margin', $p['name'] . ' · net ' . rupiah($c['np']));
+        if ($wantJson) {
+            json_out(['ok' => true, 'inputs' => $in, 'np' => round($c['np']), 'npm' => $c['npm'], 'net' => round($c['net']),
+                      'message' => 'Perhitungan disimpan · net profit ' . rupiah($c['np'])]);
+        }
         flash('success', 'Perhitungan margin "' . $p['name'] . '" disimpan (tahun pajak ' . $in['year'] . ').');
         redirect('kalkulator.php?proyek=' . $pid);
     }
@@ -370,5 +376,6 @@ require APP_ROOT . '/views/app_header.php';
 ], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php endif; ?>
 
+<script src="<?= asset('js/margin-calc.js') ?>" defer></script>
 <script src="<?= asset('js/kalkulator.js') ?>" defer></script>
 <?php require APP_ROOT . '/views/app_footer.php'; ?>
