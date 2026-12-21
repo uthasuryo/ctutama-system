@@ -286,12 +286,14 @@
       const doc = new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('[data-live]').forEach(n => {
         const cur = document.querySelector(`[data-live="${n.dataset.live}"]`);
-        if (!cur) return;
         const imp = document.importNode(n, true);
-        cur.replaceWith(imp);
+        if (cur) cur.replaceWith(imp);
+        else if (n.dataset.live === 'rincian' && document.querySelector('.cols--detail')) document.querySelector('.cols--detail').before(imp);
+        else return;
         imp.classList.add('is-updated');
         setTimeout(() => imp.classList.remove('is-updated'), 1600);
       });
+      document.dispatchEvent(new Event('live:updated'));
       const nd = doc.getElementById('mpData');
       if (nd) { const fresh = JSON.parse(nd.textContent); D.csrf = fresh.csrf; }
       const t = panel.querySelector('.mp__title small'); if (t) t.textContent = 'Ubah perhitungan margin';

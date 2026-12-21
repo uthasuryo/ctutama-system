@@ -243,4 +243,29 @@
     b.style.width = '0';
     requestAnimationFrame(() => requestAnimationFrame(() => { b.style.width = w; }));
   });
+
+  /* Rincian keuangan proyek: buka dari tombol, ingat terbuka/tertutup */
+  const FIN_KEY = 'ctu-rincian-open';
+  const finInit = () => {
+    const d = document.getElementById('finDetails');
+    if (!d) return;
+    let want = false;
+    try { want = localStorage.getItem(FIN_KEY) === '1'; } catch (e) { /* penyimpanan tidak tersedia */ }
+    if (location.hash === '#rincian') want = true;
+    d.open = want;
+    d.addEventListener('toggle', () => { try { localStorage.setItem(FIN_KEY, d.open ? '1' : '0'); } catch (e) { /* abaikan */ } });
+  };
+  finInit();
+  document.addEventListener('live:updated', finInit);
+  document.addEventListener('click', e => {
+    const o = e.target.closest('[data-fin-open]');
+    const d = document.getElementById('finDetails');
+    if (!o || !d) return;
+    e.preventDefault();
+    d.open = true;
+    const top = d.closest('#rincian').getBoundingClientRect().top + window.scrollY - 80;
+    window.scrollTo({ top, behavior: 'smooth' });
+    d.closest('#rincian').classList.add('is-updated');
+    setTimeout(() => d.closest('#rincian') && d.closest('#rincian').classList.remove('is-updated'), 1600);
+  });
 })();

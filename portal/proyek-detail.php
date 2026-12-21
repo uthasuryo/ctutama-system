@@ -311,7 +311,7 @@ require APP_ROOT . '/views/app_header.php';
     <!-- Angka utama (HP): langsung terlihat tanpa scroll -->
     <div class="phero__kpi" data-live="kpi">
       <a href="<?= url($self('ringkasan', 'info')) ?>"><small>Kontrak</small><b><?= $p['contract_value'] ? rupiah($p['contract_value'], true) : '–' ?></b></a>
-      <a href="<?= url('kalkulator.php?proyek=' . $id) ?>"<?= $admin ? ' data-mp-open' : '' ?>><small>Net margin</small><?php if ($calc): ?><b class="<?= $calc['net_profit'] < 0 ? 'neg' : 'pos' ?>"><?= $calc['net_margin'] !== null ? number_format((float)$calc['net_margin'], 1, ',', '.') . '%' : '–' ?></b><?php else: ?><b class="muted"><?= $admin ? 'Hitung' : '–' ?></b><?php endif; ?></a>
+      <a href="<?= url('kalkulator.php?proyek=' . $id) ?>"<?= $calc ? ' data-fin-open' : ($admin ? ' data-mp-open' : '') ?>><small>Net margin</small><?php if ($calc): ?><b class="<?= $calc['net_profit'] < 0 ? 'neg' : 'pos' ?>"><?= $calc['net_margin'] !== null ? number_format((float)$calc['net_margin'], 1, ',', '.') . '%' : '–' ?></b><?php else: ?><b class="muted"><?= $admin ? 'Hitung' : '–' ?></b><?php endif; ?></a>
       <?php if ($admin || $p['costs_visible_to_investor']): ?>
         <a href="<?= url($admin ? $self('biaya') : $self('ringkasan', 'biaya')) ?>"><small>Biaya</small><b><?= rupiah($xt['total'], true) ?></b></a>
       <?php else: ?>
@@ -349,6 +349,7 @@ require APP_ROOT . '/views/app_header.php';
   <?php endforeach; ?>
 </nav>
 
+<?php if ($tab === 'ringkasan' && $calc) require APP_ROOT . '/views/finance_detail.php'; ?>
 <div class="cols cols--detail" data-tab="<?= e($tab) ?>">
   <div class="stack">
 
@@ -635,7 +636,10 @@ require APP_ROOT . '/views/app_header.php';
           <div><small>Laba sblm pajak</small><b class="<?= $calc['ebt'] < 0 ? 'neg' : '' ?>"><?= rupiah($calc['ebt']) ?></b></div>
           <div><small><?= $calc['is_final'] ? 'PPh final' : 'PPh' ?></small><b><?= rupiah($calc['pph']) ?></b></div>
         </div>
-        <a class="btn btn--line btn--block btn--sm" href="<?= url('kalkulator.php?proyek=' . $id) ?>"<?= $admin ? ' data-mp-open' : '' ?>><?= icon('calc', 16) ?> <?= $admin ? 'Ubah perhitungan' : 'Lihat rincian' ?></a>
+        <div class="mcard__act">
+          <a class="btn btn--line btn--sm" href="<?= url($self('ringkasan', 'rincian')) ?>" data-fin-open><?= icon('chart', 16) ?> Rincian keuangan</a>
+          <?php if ($admin): ?><a class="btn btn--line btn--sm" href="<?= url('kalkulator.php?proyek=' . $id) ?>" data-mp-open><?= icon('edit', 16) ?> Ubah</a><?php endif; ?>
+        </div>
         <?php if (!empty($calc['updated_at'])): ?><small class="mcard__upd">Diperbarui <?= tgl($calc['updated_at'], true) ?></small><?php endif; ?>
       <?php else: ?>
         <p class="muted small">Belum ada perhitungan margin.</p>
