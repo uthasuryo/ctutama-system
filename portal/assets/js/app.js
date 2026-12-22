@@ -5,8 +5,79 @@
   const side = document.getElementById('side');
   const scrim = document.getElementById('sideScrim');
   const tog = document.getElementById('sideToggle');
-  const setSide = open => { side?.classList.toggle('is-open', open); scrim?.classList.toggle('is-open', open); };
+  // Sidebar HP: halaman di belakang dikunci agar guliran tidak tembus (penyebab sidebar terasa "melompat")
+  const setSide = open => {
+    side?.classList.toggle('is-open', open); scrim?.classList.toggle('is-open', open);
+    document.documentElement.classList.toggle('side-lock', !!open && window.matchMedia('(max-width: 960px)').matches);
+  };
   tog?.addEventListener('click', () => setSide(!side.classList.contains('is-open')));
+  document.querySelectorAll('[data-side-open]').forEach(b => b.addEventListener('click', () => setSide(true)));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && side?.classList.contains('is-open')) setSide(false); });
+  window.addEventListener('pageshow', () => setSide(false));
+  side?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setSide(false)));
+
+  /* Menu bawah HP: sembunyi saat keyboard terbuka */
+  const isText = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'color'].includes(el.type)) || el.isContentEditable);
+  document.addEventListener('focusin', e => { if (isText(e.target)) document.documentElement.classList.add('kb-open'); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) document.documentElement.classList.remove('kb-open'); }, 60));
+
+  /* Aksi cepat (+): lembar bawah, bisa ditutup dengan geser ke bawah */
+  const qa = document.getElementById('qa');
+  if (qa) {
+    const sheet = qa.querySelector('.qa__sheet');
+    const list = qa.querySelector('.qa__list');
+    let lastFocus = null;
+    const openQa = () => {
+      lastFocus = document.activeElement;
+      qa.hidden = false;
+      document.documentElement.classList.add('qa-lock');
+      requestAnimationFrame(() => requestAnimationFrame(() => qa.classList.add('is-in')));
+      sheet.focus({ preventScroll: true });
+    };
+    const closeQa = () => {
+      if (qa.hidden) return;
+      qa.classList.remove('is-in');
+      sheet.style.transform = '';
+      document.documentElement.classList.remove('qa-lock');
+      setTimeout(() => { qa.hidden = true; }, 260);
+      lastFocus && lastFocus.focus && lastFocus.focus({ preventScroll: true });
+    };
+    document.querySelectorAll('[data-qa-open]').forEach(b => b.addEventListener('click', openQa));
+    qa.querySelectorAll('[data-qa-close]').forEach(b => b.addEventListener('click', closeQa));
+    qa.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); closeQa(); }
+      if (e.key === 'Tab') { // fokus tetap di dalam lembar
+        const f = qa.querySelectorAll('a, button'); const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+    window.addEventListener('pageshow', () => { qa.hidden = true; qa.classList.remove('is-in'); document.documentElement.classList.remove('qa-lock'); });
+    // Geser ke bawah: ikuti jari, tutup bila cukup jauh atau cukup cepat; selain itu kembali ke posisi
+    let y0 = null, t0 = 0, dy = 0, fromHandle = false, dragging = false;
+    sheet.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; dragging = false;
+      fromHandle = !!e.target.closest('.qa__grab, .qa__hd');
+      sheet.style.transition = 'none';
+    }, { passive: true });
+    sheet.addEventListener('touchmove', e => {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      if (!dragging && dy > 6 && (fromHandle || list.scrollTop <= 0)) dragging = true;
+      if (dragging) { e.preventDefault(); sheet.style.transform = 'translateY(' + Math.max(0, dy) + 'px)'; }
+    }, { passive: false });
+    const endDrag = () => {
+      if (y0 === null) return;
+      sheet.style.transition = '';
+      const v = dy / Math.max(1, Date.now() - t0);
+      if (dragging && (dy > Math.min(120, sheet.offsetHeight * 0.3) || v > 0.6)) closeQa();
+      else sheet.style.transform = '';
+      y0 = null; dragging = false;
+    };
+    sheet.addEventListener('touchend', endDrag);
+    sheet.addEventListener('touchcancel', endDrag);
+  }
   scrim?.addEventListener('click', () => setSide(false));
 
   // Dropdown navigasi (pengganti onchange inline agar CSP tetap ketat)

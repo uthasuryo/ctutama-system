@@ -269,7 +269,8 @@ $v = function (string $k, $d = '') use ($edit) {
     return old($k, $map[$k] ?? ($edit[$k] ?? $d));
 };
 $money = fn($n) => ($n === '' || $n === null) ? '' : number_format((float)$n, 0, ',', '.');
-$curType = $edit ? $edit['_type'] : (old('dir') === 'in' ? 'in' : (old('otype') ?: (old('dir') === 'out' ? 'ops' : 'in')));
+$tipeGet = in_array($_GET['tipe'] ?? '', ['in', 'proyek', 'ops', 'out'], true) ? $_GET['tipe'] : null;
+$curType = $edit ? $edit['_type'] : (old('dir') ? (old('dir') === 'in' ? 'in' : (old('otype') ?: 'ops')) : ($tipeGet ?? 'in'));
 $curDir = $curType === 'in' ? 'in' : 'out';
 ?>
 <nav class="ychips" aria-label="Pilih tahun">
