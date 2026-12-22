@@ -31,7 +31,7 @@ if ($k['refund'] > 0 || $k['otherOut'] > 0) $lines[] = ['Pengembalian dana & lai
       <div class="pcash__row">
         <span class="pcash__label"><?= e($label) ?><small><?= e($sub) ?></small></span>
         <span class="pcash__plan"><?= $jt($pv) ?></span>
-        <span class="pcash__real"><b class="<?= $rv > 0 ? ($dir === 'in' ? 'pos' : 'negc') : '' ?>"><?= $rv > 0 ? ($dir === 'in' ? '+' : '−') . rupiah($rv, true) : '0' ?></b><?php if ($note): ?><small><?= e($note) ?></small><?php endif; ?></span>
+        <span class="pcash__real"><b class="kamt <?= $rv > 0 ? ($dir === 'in' ? 'pos' : 'negc') : '' ?>"><?= $rv > 0 ? icon($dir === 'in' ? 'download' : 'upload', 12) . ($dir === 'in' ? '+' : '−') . rupiah($rv, true) : '0' ?></b><?php if ($note): ?><small><?= e($note) ?></small><?php endif; ?></span>
       </div>
     <?php endforeach; ?>
     <div class="pcash__row pcash__row--end">

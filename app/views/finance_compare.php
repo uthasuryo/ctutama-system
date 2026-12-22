@@ -27,11 +27,11 @@ $pctTxt = fn($v, $net) => $net > 0 ? number_format($v / $net * 100, 1, ',', '.')
       <span class="fcmp__label"><?= e($label) ?><?php if (in_array($label, ['Laba sebelum pajak', 'Net profit'], true)): ?><small><?= $pctTxt($pv, $fc['net']) ?> → <?= $pctTxt($rv, $rc['net']) ?></small><?php endif; ?></span>
       <span class="fcmp__plan"><?= $money($pv) ?></span>
       <span class="fcmp__real"><?= $money($rv) ?></span>
-      <span class="fcmp__diff <?= $good ? 'is-good' : ($bad ? 'is-bad' : '') ?>"><?= abs($d) < 0.5 ? '–' : ($d > 0 ? '+' : '−') . rupiah(abs($d), true) ?></span>
+      <span class="fcmp__diff <?= $good ? 'is-good' : ($bad ? 'is-bad' : '') ?>"><?php if (abs($d) < 0.5): ?>–<?php else: ?><?= $good || $bad ? icon($good ? 'check-circle' : 'alert', 13) : '' ?><?= rupiah(abs($d), true) ?><?php if ($good || $bad): ?> <small><?= $good ? 'lebih baik' : 'lebih buruk' ?></small><?php endif; ?><?php endif; ?></span>
     </div>
   <?php endforeach; ?>
 </div>
-<p class="fnote">Real dihitung dari <?= $act['exp']['count'] ?> bon yang sudah dicatat. Selisih hijau = lebih baik dari rencana, merah = lebih buruk. Bila belanja belum selesai, biaya real masih akan bertambah.</p>
+<p class="fnote">Real dihitung dari <?= $act['exp']['count'] ?> bon yang sudah dicatat. Selisih ditandai ✓ lebih baik atau ⚠ lebih buruk dari rencana. Bila belanja belum selesai, biaya real masih akan bertambah.</p>
 <?php if ($act['flags']): ?>
   <ul class="fflags">
     <?php foreach ($act['flags'] as [$lvl, $msg]): ?><li class="fflag fflag--<?= $lvl ?>"><?= icon($lvl === 'info' ? 'info' : 'alert', 15) ?><span><?= e($msg) ?></span></li><?php endforeach; ?>

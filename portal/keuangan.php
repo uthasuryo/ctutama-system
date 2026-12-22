@@ -360,15 +360,15 @@ $curDir = $curType === 'in' ? 'in' : 'out';
 </form>
 
 <section class="ksum">
-  <div class="ksum__item"><small>Saldo awal <?= $month ? e($bulanPanjang[$month]) : $year ?></small><b><?= rupiah($periodOpen) ?></b>
+  <div class="ksum__item"><small>Saldo awal <?= $month ? e($bulanPanjang[$month]) : $year ?></small><b class="<?= $periodOpen < 0 ? 'neg' : '' ?>"><?= ($periodOpen < 0 ? '−' : '') . rupiah(abs($periodOpen)) ?></b>
     <?php if (!$month && !$opening['manual'] && $year > cash_start_year()): ?><em>dari saldo akhir <?= $year - 1 ?></em><?php elseif (!$month && $year === cash_start_year() && !$opening['manual']): ?><em class="warn"><?= $admin ? '<a href="' . e($qs(['tab' => 'atur'])) . '">Isi saldo awal →</a>' : 'Belum diisi admin' ?></em><?php endif; ?></div>
-  <div class="ksum__item ksum__item--in"><small>Masuk</small><b>+<?= rupiah($pIn) ?></b></div>
-  <div class="ksum__item ksum__item--out"><small>Keluar</small><b>−<?= rupiah($pOut) ?></b></div>
-  <div class="ksum__item ksum__item--end"><small>Saldo akhir <?= $month ? e($bulanPanjang[$month]) : $year ?></small><b class="<?= $periodClose < 0 ? 'neg' : '' ?>"><?= rupiah($periodClose) ?></b></div>
+  <div class="ksum__item ksum__item--in"><small><?= icon('download', 13) ?> Masuk</small><b>+<?= rupiah($pIn) ?></b></div>
+  <div class="ksum__item ksum__item--out"><small><?= icon('upload', 13) ?> Keluar</small><b>−<?= rupiah($pOut) ?></b></div>
+  <div class="ksum__item ksum__item--end"><small>Saldo akhir <?= $month ? e($bulanPanjang[$month]) : $year ?></small><b class="<?= $periodClose < 0 ? 'neg' : '' ?>"><?= ($periodClose < 0 ? '−' : '') . rupiah(abs($periodClose)) ?></b></div>
 </section>
 
 <section class="card kchart" aria-label="Arus kas per bulan">
-  <div class="card__head"><h3>Arus kas <?= $year ?></h3><span class="kchart__key"><i class="in"></i>Masuk <i class="out"></i>Keluar</span></div>
+  <div class="card__head"><h3>Arus kas <?= $year ?></h3><span class="kchart__key"><i class="in"></i>Masuk (penuh) <i class="out"></i>Keluar (arsir)</span></div>
   <div class="kbars">
     <?php for ($m = 1; $m <= 12; $m++): $pm = $perMonth[$m]; ?>
       <a href="<?= e($qs(['bulan' => $month === $m ? '' : $m])) ?>" class="kbar <?= $month === $m ? 'is-on' : '' ?>" title="<?= e($bulanPanjang[$m]) ?>: masuk <?= e(rupiah($pm['in'])) ?>, keluar <?= e(rupiah($pm['out'])) ?>">
@@ -419,8 +419,8 @@ $curDir = $curType === 'in' ? 'in' : 'out';
             </small>
           </div>
           <div class="xrow__amt">
-            <b class="<?= $r['dir'] === 'in' ? 'pos' : 'negc' ?>"><?= $r['dir'] === 'in' ? '+' : '−' ?><?= rupiah($r['amount']) ?></b>
-            <?php if (!$filtered): ?><small class="krow__bal" title="Saldo setelah transaksi ini">Saldo <?= rupiah($r['saldo']) ?></small><?php endif; ?>
+            <b class="kamt <?= $r['dir'] === 'in' ? 'pos' : 'negc' ?>"><?= icon($r['dir'] === 'in' ? 'download' : 'upload', 13) ?><?= $r['dir'] === 'in' ? '+' : '−' ?><?= rupiah($r['amount']) ?></b>
+            <?php if (!$filtered): ?><small class="krow__bal<?= $r['saldo'] < 0 ? ' is-neg' : '' ?>" title="Saldo setelah transaksi ini">Saldo <?= ($r['saldo'] < 0 ? '−' : '') . rupiah(abs($r['saldo'])) ?></small><?php endif; ?>
           </div>
           <?php if ($r['file_path'] || $can): ?>
           <details class="dd">
