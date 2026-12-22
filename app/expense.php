@@ -7,7 +7,7 @@ declare(strict_types=1);
    ============================================================= */
 
 const EXPENSE_CATS_PROJECT = ['Pembelian barang', 'Ongkos kirim & logistik', 'Upah, jasa & subkon', 'Sewa alat', 'Lain-lain'];
-const EXPENSE_CATS_OPS     = ['Utilitas', 'Transportasi', 'ATK & perlengkapan', 'Administrasi & perizinan', 'Lain-lain'];
+const EXPENSE_CATS_OPS     = ['Utilitas', 'Transportasi', 'ATK & perlengkapan', 'Administrasi & perizinan', 'Sewa kantor', 'Gaji & honor', 'Konsumsi & rapat', 'Lain-lain'];
 const EXPENSE_FILE_TYPES   = [
     'pdf'  => ['application/pdf'],
     'jpg'  => ['image/jpeg'], 'jpeg' => ['image/jpeg'],
@@ -41,6 +41,10 @@ function save_expense_from_post(?int $projectId, ?array $existing): array
         'has_tax_invoice' => $faktur,
         'ppn_amount'      => $ppn,
     ];
+    if (array_key_exists('fund', $_POST)) {
+        $fund = (string)input('fund', '');
+        $data['fund'] = isset(cash_funds()[$fund]) ? $fund : null;
+    }
     $errors = [];
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date)) $errors[] = 'Tanggal tidak valid.';
     if (!in_array($data['category'], $cats, true)) $errors[] = 'Pilih kategori.';
@@ -60,7 +64,7 @@ function save_expense_from_post(?int $projectId, ?array $existing): array
     }
 
     if ($existing) {
-        $sql = 'UPDATE expenses SET expense_date=?, category=?, vendor=?, description=?, amount=?, has_tax_invoice=?, ppn_amount=?';
+        $sql = 'UPDATE expenses SET ' . implode(', ', array_map(fn($k) => "$k=?", array_keys($data)));
         $params = array_values($data);
         if ($file) {
             $sql .= ', file_path=?, original_name=?, mime_type=?, file_size=?';
@@ -77,21 +81,18 @@ function save_expense_from_post(?int $projectId, ?array $existing): array
         }
         return [(int)$existing['id'], []];
     }
-    q('INSERT INTO expenses (project_id, expense_date, category, vendor, description, amount, has_tax_invoice, ppn_amount, file_path, original_name, mime_type, file_size, created_by)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)', [
+    q('INSERT INTO expenses (project_id, ' . implode(', ', array_keys($data)) . ', file_path, original_name, mime_type, file_size, created_by)
+       VALUES (?,' . implode(',', array_fill(0, count($data), '?')) . ',?,?,?,?,?)', [
         $projectId, ...array_values($data),
         $file['path'] ?? null, $file['original'] ?? null, $file['mime'] ?? null, $file['size'] ?? null, current_user()['id'] ?? null,
     ]);
     return [(int)db()->lastInsertId(), []];
 }
 
+/** Hapus biaya: dipindah ke tempat sampah buku kas (bisa dipulihkan 30 hari). */
 function delete_expense(array $e): void
 {
-    q('DELETE FROM expenses WHERE id = ?', [$e['id']]);
-    if ($e['file_path']) {
-        delete_stored($e['file_path']);
-        delete_thumb($e['file_path']);
-    }
+    cash_trash_put('expense', $e, cash_label($e, $e['project_id'] ? 'proyek' : 'ops'));
 }
 
 /** Ringkasan: total, PPN masukan berfaktur, biaya tanpa PPN berfaktur, per kategori. */

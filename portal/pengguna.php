@@ -11,7 +11,7 @@ if (is_post()) {
         $name = (string)input('name', '');
         $email = strtolower((string)input('email', ''));
         $phone = nullable(input('phone'));
-        $role = input('role') === 'admin' ? 'admin' : 'investor';
+        $role = in_array(input('role'), ['admin', 'staf'], true) ? (string)input('role') : 'investor';
         $pass = (string)($_POST['password'] ?? '');
         $errors = [];
         if ($name === '') $errors[] = 'Nama wajib diisi.';
@@ -83,8 +83,8 @@ require APP_ROOT . '/views/app_header.php';
         <?php foreach ($users as $u): ?>
           <tr class="<?= $u['is_active'] ? '' : 'is-dim' ?>">
             <td><div class="doc"><span class="avatar avatar--sm"><?= e(mb_strtoupper(mb_substr($u['name'], 0, 1))) ?></span><div><b><?= e($u['name']) ?></b><small><?= e($u['email']) ?><?= $u['phone'] ? ' · ' . e($u['phone']) : '' ?></small></div></div></td>
-            <td><span class="tag <?= $u['role'] === 'admin' ? 'tag--dark' : 'tag--olive' ?>"><?= $u['role'] === 'admin' ? 'Admin' : 'Investor' ?></span></td>
-            <td class="small"><?= $u['role'] === 'admin' ? 'Semua' : (int)$u['projects'] ?></td>
+            <td><span class="tag <?= ['admin' => 'tag--dark', 'staf' => 'tag--blue'][$u['role']] ?? 'tag--olive' ?>"><?= ['admin' => 'Admin', 'staf' => 'Staf keuangan'][$u['role']] ?? 'Investor' ?></span></td>
+            <td class="small"><?= $u['role'] === 'admin' ? 'Semua' : ($u['role'] === 'staf' ? '<span class="muted">Buku kas</span>' : (int)$u['projects']) ?></td>
             <td class="small nowrap"><?= $u['last_login_at'] ? tgl($u['last_login_at'], true) : '<span class="muted">Belum pernah</span>' ?></td>
             <td><span class="pill <?= $u['is_active'] ? 'pill--green' : 'pill--grey' ?>"><?= $u['is_active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
             <td class="actions">
@@ -112,8 +112,10 @@ require APP_ROOT . '/views/app_header.php';
       <div class="f"><span>Peran</span>
         <div class="seg seg--app">
           <label><input type="radio" name="role" value="investor" <?= $f('role', 'investor') === 'investor' ? 'checked' : '' ?>><span>Investor</span></label>
+          <label><input type="radio" name="role" value="staf" <?= $f('role') === 'staf' ? 'checked' : '' ?>><span>Staf keuangan</span></label>
           <label><input type="radio" name="role" value="admin" <?= $f('role') === 'admin' ? 'checked' : '' ?>><span>Admin</span></label>
         </div>
+        <small class="muted">Staf keuangan hanya bisa membuka Buku Kas: mencatat transaksi dan mengubah/menghapus catatannya sendiri.</small>
       </div>
       <label class="f"><span><?= $edit ? 'Kata sandi baru (kosongkan bila tidak diganti)' : 'Kata sandi awal *' ?></span>
         <div class="pw"><input type="text" name="password" <?= $edit ? '' : 'required' ?> minlength="8" autocomplete="new-password" data-pw><button type="button" class="link" data-genpw>Buat acak</button></div>

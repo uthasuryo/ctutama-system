@@ -184,7 +184,7 @@ function annual_normalize(array $in): array
 /** Buat tabel/kolom yang belum ada bila database dipasang dari versi lama. */
 function ensure_schema(): void
 {
-    if (!empty($_SESSION['_schema_v8'])) return;
+    if (!empty($_SESSION['_schema_v9'])) return;
     $need = ['project_calculations', 'security_events', 'media_optimized', 'project_albums', 'project_checklist', 'expenses', 'project_offers', 'project_interests'];
     $have = (int)q_val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (' . implode(',', array_fill(0, count($need), '?')) . ')', $need);
     if ($have < count($need)) {
@@ -207,7 +207,19 @@ function ensure_schema(): void
     if (!q_val("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'projects' AND column_name = 'is_history'")) {
         db()->exec("ALTER TABLE projects ADD COLUMN is_history TINYINT(1) NOT NULL DEFAULT 0 AFTER contract_value");
     }
-    $_SESSION['_schema_v8'] = true;
+    // v9: buku kas, peran staf keuangan, sumber dana pada biaya
+    $col = fn(string $t, string $c) => (bool)q_val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
+    $roleType = (string)q_val("SELECT column_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'users' AND column_name = 'role'");
+    if ($roleType && !str_contains($roleType, "'staf'")) {
+        db()->exec("ALTER TABLE users MODIFY role ENUM('admin','investor','staf') NOT NULL DEFAULT 'investor'");
+    }
+    if (!$col('expenses', 'fund')) db()->exec('ALTER TABLE expenses ADD COLUMN fund VARCHAR(20) NULL AFTER ppn_amount');
+    $sql = file_get_contents(dirname(APP_ROOT) . '/database/schema.sql');
+    $pos = strpos($sql, '-- ===== Buku kas (v9) =====');
+    if ($pos !== false && !q_val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'app_settings'")) {
+        db()->exec(substr($sql, $pos));
+    }
+    $_SESSION['_schema_v9'] = true;
 }
 
 /**

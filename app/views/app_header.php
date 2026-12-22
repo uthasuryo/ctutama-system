@@ -16,6 +16,7 @@ $menu = [
     ['pengalaman.php', 'pengalaman', 'Daftar Pengalaman', 'award', true],
     ['legal.php', 'legal', 'Dokumen Legal', 'shield', false],
     ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Kalkulator Margin' : 'Rincian Perhitungan', 'calc', false],
+    ['keuangan.php', 'keuangan', 'Buku Kas', 'book', true],
     ['pengeluaran.php', 'pengeluaran', 'Pengeluaran', 'wallet', true],
     ['pesan.php', 'pesan', 'Pesan Masuk', 'mail', true],
     ['pengguna.php', 'pengguna', 'Pengguna', 'users', true],
@@ -25,6 +26,8 @@ $menu = [
 ];
 // Admin: Proyek di atas Investasi; investor: Investasi lebih dulu
 if ($me['role'] === 'admin') [$menu[1], $menu[2]] = [$menu[2], $menu[1]];
+// Staf keuangan: hanya Buku Kas
+if ($me['role'] === 'staf') $menu = [['keuangan.php', 'keuangan', 'Buku Kas', 'book', false]];
 ?><!DOCTYPE html>
 <html lang="id">
 <head>
@@ -41,7 +44,7 @@ if ($me['role'] === 'admin') [$menu[1], $menu[2]] = [$menu[2], $menu[1]];
 <body<?php if ($me['role'] === 'admin'): ?> data-chunk-url="<?= e(url('upload-chunk.php')) ?>" data-chunk-size="<?= chunk_size_bytes() ?>" data-max-upload="<?= max_upload_bytes() ?>" data-csrf="<?= e(csrf_token()) ?>"<?php endif; ?>>
 <div class="shell">
   <aside class="side" id="side">
-    <a class="side__brand" href="<?= url('index.php') ?>">
+    <a class="side__brand" href="<?= url($me['role'] === 'staf' ? 'keuangan.php' : 'index.php') ?>">
       <img src="<?= asset('img/logo-mark.svg') ?>" alt="" width="30" height="34">
       <span><b>CTU</b> Portal</span>
     </a>

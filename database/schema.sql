@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   email           VARCHAR(160) NOT NULL UNIQUE,
   phone           VARCHAR(40)  NULL,
   password_hash   VARCHAR(255) NOT NULL,
-  role            ENUM('admin','investor') NOT NULL DEFAULT 'investor',
+  role            ENUM('admin','investor','staf') NOT NULL DEFAULT 'investor',
   is_active       TINYINT(1) NOT NULL DEFAULT 1,
   last_login_at   DATETIME NULL,
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -219,6 +219,7 @@ CREATE TABLE IF NOT EXISTS expenses (
   amount           DECIMAL(18,2) NOT NULL,
   has_tax_invoice  TINYINT(1) NOT NULL DEFAULT 0,
   ppn_amount       DECIMAL(18,2) NOT NULL DEFAULT 0,
+  fund             VARCHAR(20)  NULL,
   file_path        VARCHAR(255) NULL,
   original_name    VARCHAR(255) NULL,
   mime_type        VARCHAR(100) NULL,
@@ -273,3 +274,59 @@ CREATE TABLE IF NOT EXISTS project_interests (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ===== Buku kas (v9) =====
+-- Transaksi kas selain biaya: uang masuk (termin, modal, pinjaman) & keluar non-biaya (pajak, pengembalian dana).
+-- Biaya proyek & operasional tetap di tabel expenses dan digabung di tampilan buku kas.
+CREATE TABLE IF NOT EXISTS cash_tx (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tx_date        DATE NOT NULL,
+  direction      ENUM('in','out') NOT NULL,
+  category       VARCHAR(60)  NOT NULL,
+  party          VARCHAR(150) NULL,
+  description    VARCHAR(255) NULL,
+  amount         DECIMAL(18,2) NOT NULL,
+  project_id     INT UNSIGNED NULL,
+  fund           VARCHAR(20)  NULL,
+  file_path      VARCHAR(255) NULL,
+  original_name  VARCHAR(255) NULL,
+  mime_type      VARCHAR(100) NULL,
+  file_size      INT UNSIGNED NULL,
+  created_by     INT UNSIGNED NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_cash_date (tx_date),
+  INDEX idx_cash_project (project_id),
+  CONSTRAINT fk_cash_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+  CONSTRAINT fk_cash_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Saldo awal per tahun (tahun pertama wajib diisi; tahun berikutnya otomatis dari saldo akhir, bisa dikoreksi)
+CREATE TABLE IF NOT EXISTS cash_opening (
+  year        SMALLINT UNSIGNED PRIMARY KEY,
+  amount      DECIMAL(18,2) NOT NULL DEFAULT 0,
+  note        VARCHAR(255) NULL,
+  updated_by  INT UNSIGNED NULL,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tempat sampah: transaksi/biaya yang dihapus disimpan utuh agar bisa dipulihkan
+CREATE TABLE IF NOT EXISTS cash_trash (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  kind        ENUM('tx','expense') NOT NULL,
+  ref_id      INT UNSIGNED NOT NULL,
+  data        MEDIUMTEXT NOT NULL,
+  label       VARCHAR(255) NULL,
+  amount      DECIMAL(18,2) NOT NULL DEFAULT 0,
+  owner_id    INT UNSIGNED NULL,
+  deleted_by  INT UNSIGNED NULL,
+  deleted_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_trash_date (deleted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pengaturan sederhana (nama sumber dana, kategori tambahan, dll.)
+CREATE TABLE IF NOT EXISTS app_settings (
+  k           VARCHAR(60) PRIMARY KEY,
+  v           TEXT NULL,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

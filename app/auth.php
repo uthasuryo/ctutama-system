@@ -53,6 +53,10 @@ function require_login(): array
         redirect('login.php');
     }
     ensure_schema();
+    // Staf keuangan hanya boleh membuka buku kas & akunnya sendiri
+    if ($u['role'] === 'staf' && !in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), STAF_PAGES, true)) {
+        redirect('keuangan.php');
+    }
     return $u;
 }
 

@@ -26,8 +26,15 @@ if ($type === 'proyek') {
     send_file(storage_file($doc['file_path']), $doc['original_name'], $doc['mime_type'], $inline);
 }
 
+if ($type === 'kas') {
+    if (!can_use_cash()) $deny();
+    $tx = q_one('SELECT * FROM cash_tx WHERE id = ? AND file_path IS NOT NULL', [$id]);
+    if (!$tx) $deny();
+    send_file(storage_file($tx['file_path']), $tx['original_name'], $tx['mime_type'], $inline);
+}
+
 if ($type === 'bon') {
-    if (!$admin) $deny(); // bon & rincian biaya hanya untuk admin
+    if (!can_use_cash()) $deny(); // bon & rincian biaya hanya untuk admin & staf keuangan
     $ex = q_one('SELECT * FROM expenses WHERE id = ? AND file_path IS NOT NULL', [$id]);
     if (!$ex) $deny();
     send_file(storage_file($ex['file_path']), $ex['original_name'], $ex['mime_type'], $inline);

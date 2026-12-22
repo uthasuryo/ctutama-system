@@ -220,6 +220,36 @@
     inp.addEventListener('input', fmt);
   });
 
+  /* Buku kas: form transaksi menyesuaikan jenis (masuk / biaya proyek / operasional / keluar lainnya) */
+  const cf = document.querySelector('[data-cashform]');
+  if (cf) {
+    const hints = {
+      proyek: 'Belanja untuk proyek: barang, ongkir, upah, sewa alat. Ikut tercatat di tab Biaya proyeknya.',
+      ops: 'Biaya kantor: listrik, internet, ATK, transport, sewa, gaji. Ikut tercatat di halaman Pengeluaran.',
+      out: 'Uang keluar yang bukan biaya: setor pajak, pengembalian dana investor, bayar pinjaman.'
+    };
+    const partyLabel = { in: 'Dari siapa', proyek: 'Toko / vendor', ops: 'Toko / vendor', out: 'Kepada siapa' };
+    const sync = () => {
+      const dir = (cf.querySelector('[name=dir]:checked') || cf.querySelector('[name=dir]')).value;
+      const ot = (cf.querySelector('[name=otype]:checked') || cf.querySelector('[name=otype]') || {}).value || 'ops';
+      const type = dir === 'in' ? 'in' : ot;
+      cf.dataset.type = type;
+      cf.querySelectorAll('[data-show]').forEach(el => { el.hidden = el.dataset.show !== dir; });
+      cf.querySelectorAll('[data-type]').forEach(el => {
+        const on = el.dataset.type.split(' ').includes(type);
+        el.hidden = !on;
+        el.querySelectorAll('select, input').forEach(i => { i.disabled = !on; });
+      });
+      const h = cf.querySelector('[data-otype-hint]'); if (h) h.textContent = hints[ot] || '';
+      const pl = cf.querySelector('[data-party-label]'); if (pl) pl.textContent = partyLabel[type];
+      const po = cf.querySelector('[data-proj-opt]'); if (po) po.hidden = type === 'proyek';
+      const ps = cf.querySelector('[name=project_id]'); if (ps) ps.required = type === 'proyek';
+    };
+    cf.addEventListener('change', e => { if (e.target.name === 'dir' || e.target.name === 'otype') sync(); });
+    sync();
+  }
+  document.querySelectorAll('[data-filter-submit]').forEach(s => s.addEventListener('change', () => s.form.submit()));
+
   /* Nilai kontrak: bisa diisi termasuk PPN, dikonversi ke nilai sebelum PPN saat disimpan */
   const cvBox = document.querySelector('[data-cv]');
   if (cvBox) {
