@@ -212,6 +212,6 @@ function cash_trash_autopurge(): void
 /** Label singkat sebuah baris untuk log & tempat sampah. */
 function cash_label(array $r, string $type): string
 {
-    $kind = match ($type) { 'in' => 'Masuk', 'out' => 'Keluar', 'proyek' => 'Biaya proyek', default => 'Biaya operasional' };
+    $kind = match ($type) { 'in' => 'Masuk', 'out' => 'Keluar', 'proyek' => 'Biaya proyek', default => 'Biaya kantor' };
     return $kind . ' · ' . ($r['category'] ?? '') . ' · ' . rupiah((float)$r['amount']) . (!empty($r['description']) ? ' · ' . $r['description'] : '');
 }

@@ -22,7 +22,7 @@ if (is_post()) {
             redirect($base . ($existing ? '&edit=' . $existing['id'] : '&baru=1') . '#form-ops');
         }
         log_activity($existing ? 'ubah_biaya' : 'tambah_biaya', 'Operasional · ' . rupiah(parse_rupiah(input('amount'))));
-        flash('success', $existing ? 'Pengeluaran diperbarui.' : 'Pengeluaran ' . rupiah(parse_rupiah(input('amount'))) . ' dicatat.');
+        flash('success', $existing ? 'Biaya kantor diperbarui.' : 'Biaya kantor ' . rupiah(parse_rupiah(input('amount'))) . ' dicatat.');
         $d = (string)input('expense_date', date('Y-m-d'));
         redirect('pengeluaran.php?tahun=' . substr($d, 0, 4) . ($month ? '&bulan=' . (int)substr($d, 5, 2) : ''));
     }
@@ -31,7 +31,7 @@ if (is_post()) {
         if ($ex) {
             delete_expense($ex);
             log_activity('hapus_biaya', 'Operasional · ' . rupiah($ex['amount']));
-            flash('success', 'Pengeluaran ' . rupiah($ex['amount']) . ' dihapus.');
+            flash('success', 'Biaya kantor ' . rupiah($ex['amount']) . ' dipindah ke Tempat sampah Buku Kas.');
         }
         redirect($base);
     }
@@ -80,7 +80,7 @@ $edit = !empty($_GET['edit']) ? q_one('SELECT * FROM expenses WHERE id = ? AND p
 $bulan = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 $bulanPanjang = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-$pageTitle = 'Pengeluaran';
+$pageTitle = 'Biaya Kantor';
 $active = 'pengeluaran';
 require APP_ROOT . '/views/app_header.php';
 ?>
@@ -91,12 +91,12 @@ require APP_ROOT . '/views/app_header.php';
     </select>
   </label>
   <a class="btn btn--line" href="?tahun=<?= $year ?>&amp;export=csv"><?= icon('download', 17) ?> Ekspor CSV</a>
-  <?php if (!$edit): ?><button type="button" class="btn btn--primary" data-toggle="form-ops"><?= icon('plus', 17) ?> Catat pengeluaran</button><?php endif; ?>
+  <?php if (!$edit): ?><button type="button" class="btn btn--primary" data-toggle="form-ops"><?= icon('plus', 17) ?> Catat biaya kantor</button><?php endif; ?>
 </div>
 
 <?= render_expense_form([
     'id' => 'form-ops', 'hidden' => !$edit && empty($_GET['baru']), 'class' => 'upbox--card card',
-    'title' => $edit ? 'Ubah pengeluaran' : 'Catat pengeluaran operasional',
+    'title' => $edit ? 'Ubah biaya kantor' : 'Catat biaya kantor',
     'fields' => ['action' => $edit ? 'update_expense' : 'add_expense'] + ($edit ? ['expense_id' => $edit['id']] : []),
     'categories' => EXPENSE_CATS_OPS, 'expense' => $edit, 'cancel' => $edit ? url($base) : '',
     'vendorHint' => 'PLN, Telkomsel, toko ATK…', 'descHint' => 'mis. Token listrik kantor November',
@@ -129,7 +129,7 @@ require APP_ROOT . '/views/app_header.php';
           'deleteFields' => ['action' => 'delete_expense'],
       ]) ?>
     <?php else: ?>
-      <div class="empty"><?= icon('file', 30) ?><p><?= $month ? 'Belum ada pengeluaran di bulan ini.' : 'Belum ada pengeluaran operasional tahun ' . $year . '. Catat listrik, internet, transportasi, ATK, dan biaya administrasi di sini.' ?></p></div>
+      <div class="empty"><?= icon('file', 30) ?><p><?= $month ? 'Belum ada biaya kantor di bulan ini.' : 'Belum ada biaya kantor tahun ' . $year . '. Catat listrik, internet, transportasi, ATK, dan biaya administrasi di sini.' ?></p></div>
     <?php endif; ?>
   </section>
 
@@ -140,7 +140,7 @@ require APP_ROOT . '/views/app_header.php';
     </section>
     <section class="card">
       <h3 class="card__title">Untuk pajak tahunan</h3>
-      <p class="small">Total pengeluaran operasional <?= $year ?> tanpa PPN berfaktur: <b><?= rupiah($t['net']) ?></b>.</p>
+      <p class="small">Total biaya kantor <?= $year ?> tanpa PPN berfaktur: <b><?= rupiah($t['net']) ?></b>.</p>
       <p class="muted small">Angka ini bisa langsung dipakai sebagai "Biaya operasional setahun" di kalkulator pajak tahunan.</p>
       <a class="btn btn--line btn--sm btn--block" href="<?= url('kalkulator.php?tab=tahunan&tahun=' . $year) ?>"><?= icon('calc', 16) ?> Buka pajak tahunan <?= $year ?></a>
     </section>

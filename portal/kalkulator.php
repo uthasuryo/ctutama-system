@@ -309,7 +309,7 @@ require APP_ROOT . '/views/app_header.php';
         <div class="fgrid">
           <label class="f"><span>Peredaran bruto lain (di luar proyek)</span><input id="omLain" class="money" inputmode="numeric"></label>
           <label class="f"><span>Biaya operasional setahun (gaji, sewa, dll.)</span><input id="opex" class="money" inputmode="numeric">
-            <?php if ($opsTotal > 0): ?><button type="button" class="hint-btn" data-fill="opex" data-value="<?= (int)round($opsTotal) ?>"><?= icon('wallet', 13) ?> Pakai total menu Pengeluaran: <?= rupiah($opsTotal) ?></button><?php endif; ?></label>
+            <?php if ($opsTotal > 0): ?><button type="button" class="hint-btn" data-fill="opex" data-value="<?= (int)round($opsTotal) ?>"><?= icon('wallet', 13) ?> Pakai total Biaya Kantor: <?= rupiah($opsTotal) ?></button><?php endif; ?></label>
           <label class="f"><span>Koreksi fiskal (+/−)</span><input id="kor" class="money" data-neg="1"></label>
           <label class="f"><span>Kompensasi rugi tahun lalu</span><input id="komp" class="money" inputmode="numeric"></label>
           <label class="f"><span>PPh 23 lain yang dipotong (di luar proyek)</span><input id="p23" class="money" inputmode="numeric"></label>

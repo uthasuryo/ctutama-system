@@ -9,25 +9,35 @@ $invBadge = $me['role'] === 'admin'
     : (int)q_val("SELECT COUNT(*) FROM project_offers o JOIN project_investors pi ON pi.project_id = o.project_id AND pi.user_id = ?
                   LEFT JOIN project_interests i ON i.project_id = o.project_id AND i.user_id = pi.user_id
                   WHERE o.status = 'dibuka' AND i.id IS NULL", [$me['id']]);
-$menu = [
-    ['index.php', 'dashboard', 'Dasbor', 'home', false],
-    ['investasi.php', 'investasi', 'Investasi', 'trend', false],
-    ['proyek.php', 'proyek', 'Proyek', 'folder', false],
-    ['pengalaman.php', 'pengalaman', 'Daftar Pengalaman', 'award', true],
-    ['legal.php', 'legal', 'Dokumen Legal', 'shield', false],
-    ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Kalkulator Margin' : 'Rincian Perhitungan', 'calc', false],
-    ['keuangan.php', 'keuangan', 'Buku Kas', 'book', true],
-    ['pengeluaran.php', 'pengeluaran', 'Pengeluaran', 'wallet', true],
-    ['pesan.php', 'pesan', 'Pesan Masuk', 'mail', true],
-    ['pengguna.php', 'pengguna', 'Pengguna', 'users', true],
-    ['penyimpanan.php', 'penyimpanan', 'Penyimpanan', 'disk', true],
-    ['sistem.php', 'sistem', 'Info Sistem', 'chip', true],
-    ['aktivitas.php', 'aktivitas', 'Log Aktivitas', 'clock', true],
+// Menu dikelompokkan: [judul grup|null, bisa dilipat?, item[]]; item = [href, key, label, icon, adminOnly]
+$groups = [
+    [null, false, [
+        ['index.php', 'dashboard', 'Dasbor', 'home', false],
+        ...($me['role'] === 'admin'
+            ? [['proyek.php', 'proyek', 'Proyek', 'folder', false], ['investasi.php', 'investasi', 'Investasi', 'trend', false]]
+            : [['investasi.php', 'investasi', 'Investasi', 'trend', false], ['proyek.php', 'proyek', 'Proyek', 'folder', false]]),
+    ]],
+    ['Keuangan', false, [
+        ['keuangan.php', 'keuangan', 'Buku Kas', 'book', true],
+        ['pengeluaran.php', 'pengeluaran', 'Biaya Kantor', 'wallet', true],
+        ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Kalkulator Margin' : 'Rincian Perhitungan', 'calc', false],
+    ]],
+    ['Dokumen', false, [
+        ['pengalaman.php', 'pengalaman', 'Daftar Pengalaman', 'award', true],
+        ['legal.php', 'legal', 'Dokumen Legal', 'shield', false],
+        ['pesan.php', 'pesan', 'Pesan Masuk', 'mail', true],
+    ]],
+    ['Sistem', true, [
+        ['pengguna.php', 'pengguna', 'Pengguna', 'users', true],
+        ['penyimpanan.php', 'penyimpanan', 'Penyimpanan', 'disk', true],
+        ['sistem.php', 'sistem', 'Info Sistem', 'chip', true],
+        ['aktivitas.php', 'aktivitas', 'Log Aktivitas', 'clock', true],
+    ]],
 ];
-// Admin: Proyek di atas Investasi; investor: Investasi lebih dulu
-if ($me['role'] === 'admin') [$menu[1], $menu[2]] = [$menu[2], $menu[1]];
 // Staf keuangan: hanya Buku Kas
-if ($me['role'] === 'staf') $menu = [['keuangan.php', 'keuangan', 'Buku Kas', 'book', false]];
+if ($me['role'] === 'staf') $groups = [[null, false, [['keuangan.php', 'keuangan', 'Buku Kas', 'book', false]]]];
+// Investor: menunya sedikit, tanpa judul grup
+$showGroupTitles = $me['role'] === 'admin';
 ?><!DOCTYPE html>
 <html lang="id">
 <head>
@@ -49,14 +59,30 @@ if ($me['role'] === 'staf') $menu = [['keuangan.php', 'keuangan', 'Buku Kas', 'b
       <span><b>CTU</b> Portal</span>
     </a>
     <nav class="side__nav">
-      <?php foreach ($menu as [$href, $key, $label, $ic, $adminOnly]):
-        if ($adminOnly && $me['role'] !== 'admin') continue; ?>
-        <a href="<?= url('' . $href) ?>" class="<?= $active === $key ? 'is-active' : '' ?>">
+      <?php foreach ($groups as [$gTitle, $foldable, $items]):
+        $items = array_values(array_filter($items, fn($it) => !$it[4] || $me['role'] === 'admin'));
+        if (!$items) continue;
+        $hasActive = in_array($active, array_column($items, 1), true);
+        ob_start();
+        foreach ($items as [$href, $key, $label, $ic]): ?>
+        <a href="<?= url($href) ?>" class="<?= $active === $key ? 'is-active' : '' ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>>
           <?= icon($ic, 19) ?><span><?= e($label) ?></span>
           <?php if ($key === 'pesan' && $unread): ?><em class="badge"><?= $unread ?></em><?php endif; ?>
           <?php if ($key === 'investasi' && $invBadge): ?><em class="badge"><?= $invBadge ?></em><?php endif; ?>
         </a>
-      <?php endforeach; ?>
+        <?php endforeach;
+        $links = ob_get_clean();
+        if ($gTitle && $showGroupTitles && $foldable): ?>
+          <details class="side__grp side__grp--fold" <?= $hasActive ? 'open' : '' ?>>
+            <summary><?= e($gTitle) ?><?= icon('chevron-down', 14) ?></summary>
+            <?= $links ?>
+          </details>
+        <?php elseif ($gTitle && $showGroupTitles): ?>
+          <div class="side__grp"><span class="side__label"><?= e($gTitle) ?></span><?= $links ?></div>
+        <?php else: ?>
+          <div class="side__grp"><?= $links ?></div>
+        <?php endif;
+      endforeach; ?>
     </nav>
     <div class="side__foot">
       <a href="<?= site_url('') ?>" target="_blank" rel="noopener"><?= icon('globe', 18) ?><span>Lihat Website</span></a>

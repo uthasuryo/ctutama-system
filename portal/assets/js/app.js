@@ -220,12 +220,20 @@
     inp.addEventListener('input', fmt);
   });
 
+  /* Sidebar: pastikan menu aktif terlihat bila daftar menu perlu digulir */
+  const activeNav = document.querySelector('.side__nav a.is-active');
+  if (activeNav) {
+    const nav = activeNav.closest('.side__nav');
+    const top = activeNav.offsetTop - nav.offsetTop;
+    if (top + activeNav.offsetHeight > nav.clientHeight) nav.scrollTop = top - nav.clientHeight / 2;
+  }
+
   /* Buku kas: form transaksi menyesuaikan jenis (masuk / biaya proyek / operasional / keluar lainnya) */
   const cf = document.querySelector('[data-cashform]');
   if (cf) {
     const hints = {
       proyek: 'Belanja untuk proyek: barang, ongkir, upah, sewa alat. Ikut tercatat di tab Biaya proyeknya.',
-      ops: 'Biaya kantor: listrik, internet, ATK, transport, sewa, gaji. Ikut tercatat di halaman Pengeluaran.',
+      ops: 'Biaya kantor: listrik, internet, ATK, transport, sewa, gaji. Ikut tercatat di menu Biaya Kantor.',
       out: 'Uang keluar yang bukan biaya: setor pajak, pengembalian dana investor, bayar pinjaman.'
     };
     const partyLabel = { in: 'Dari siapa', proyek: 'Toko / vendor', ops: 'Toko / vendor', out: 'Kepada siapa' };

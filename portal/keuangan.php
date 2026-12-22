@@ -24,7 +24,7 @@ $qs = function (array $over = []) use ($year, $month, $fJenis, $fKat, $fProj, $f
 $self = $qs();
 $bulan = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 $bulanPanjang = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-$typeLabel = ['in' => 'Uang masuk', 'out' => 'Keluar lainnya', 'proyek' => 'Biaya proyek', 'ops' => 'Biaya operasional'];
+$typeLabel = ['in' => 'Uang masuk', 'out' => 'Keluar lainnya', 'proyek' => 'Biaya proyek', 'ops' => 'Biaya kantor'];
 
 /** Ambil satu baris (tx-12 / exp-34) yang boleh diubah pengguna ini. */
 $loadRow = function (string $ref): ?array {
@@ -58,7 +58,7 @@ if (is_post()) {
         if ($type === 'proyek' && !$projectId) $errors[] = 'Pilih proyeknya.';
 
         if (!$errors && in_array($type, ['proyek', 'ops'], true)) {
-            // Biaya disimpan di tabel expenses agar tetap muncul di tab Biaya proyek & halaman Pengeluaran
+            // Biaya disimpan di tabel expenses agar tetap muncul di tab Biaya proyek & halaman Biaya Kantor
             $_POST['expense_date'] = $date;
             $_POST['category'] = $category;
             $_POST['vendor'] = (string)input('party', '');
@@ -305,7 +305,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
   </div>
   <div class="rseg kotype" data-show="out" role="radiogroup" aria-label="Jenis pengeluaran">
     <label><input type="radio" name="otype" value="proyek" <?= $curType === 'proyek' ? 'checked' : '' ?>><span>Biaya proyek</span></label>
-    <label><input type="radio" name="otype" value="ops" <?= $curType === 'ops' || $curType === 'in' ? 'checked' : '' ?>><span>Operasional</span></label>
+    <label><input type="radio" name="otype" value="ops" <?= $curType === 'ops' || $curType === 'in' ? 'checked' : '' ?>><span>Biaya kantor</span></label>
     <label><input type="radio" name="otype" value="out" <?= $curType === 'out' ? 'checked' : '' ?>><span>Lainnya</span></label>
   </div>
   <p class="khint small muted" data-show="out" data-otype-hint></p>
@@ -407,7 +407,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
           <div class="xrow__main">
             <b><?= e($r['description'] ?: $r['category']) ?></b>
             <small>
-              <span class="ktype ktype--<?= $r['type'] ?>"><?= e($r['type'] === 'in' ? 'Masuk' : ($r['type'] === 'out' ? 'Keluar' : ($r['type'] === 'proyek' ? 'Biaya proyek' : 'Operasional'))) ?></span>
+              <span class="ktype ktype--<?= $r['type'] ?>"><?= e($r['type'] === 'in' ? 'Masuk' : ($r['type'] === 'out' ? 'Keluar' : ($r['type'] === 'proyek' ? 'Biaya proyek' : 'Biaya kantor'))) ?></span>
               <?= $r['description'] ? e($r['category']) : '' ?><?= $r['party'] ? ($r['description'] ? ' · ' : '') . e($r['party']) : '' ?>
               <?php if ($r['project_name']): ?> · <?php if ($admin): ?><a class="link" href="<?= url('proyek-detail.php?id=' . (int)$r['project_id']) ?>"><?= e($r['project_name']) ?></a><?php else: ?><?= e($r['project_name']) ?><?php endif; ?><?php endif; ?>
             </small>
@@ -456,7 +456,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
       <?= $catOut ? render_category_bars($catOut, $pOut) : '<p class="muted small">Belum ada uang keluar.</p>' ?>
     </section>
     <section class="card kinfo">
-      <p class="small muted"><?= icon('info', 15) ?> Biaya proyek &amp; pengeluaran operasional yang dicatat di halaman lain otomatis ikut di sini, jadi tidak perlu dicatat dua kali.</p>
+      <p class="small muted"><?= icon('info', 15) ?> Biaya proyek &amp; biaya kantor yang dicatat di halaman lain otomatis ikut di sini, jadi tidak perlu dicatat dua kali.</p>
     </section>
   </aside>
 </div>
@@ -521,7 +521,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
   </section>
   <section class="card">
     <h3 class="card__title">Kategori tambahan</h3>
-    <p class="small muted">Satu kategori per baris. Kategori bawaan tetap ada. Kategori biaya proyek &amp; operasional mengikuti halaman Pengeluaran.</p>
+    <p class="small muted">Satu kategori per baris. Kategori bawaan tetap ada. Kategori biaya proyek &amp; operasional mengikuti halaman Biaya Kantor.</p>
     <div class="fgrid">
       <label class="f"><span>Uang masuk</span><textarea name="cats_in" rows="4" placeholder="mis. Jasa giro"><?= e(implode("\n", (array)setting('kas_kat_in', []))) ?></textarea><small class="muted">Bawaan: <?= e(implode(', ', CASH_CATS_IN)) ?></small></label>
       <label class="f"><span>Uang keluar lainnya</span><textarea name="cats_out" rows="4" placeholder="mis. Transfer antar rekening"><?= e(implode("\n", (array)setting('kas_kat_out', []))) ?></textarea><small class="muted">Bawaan: <?= e(implode(', ', CASH_CATS_OUT)) ?></small></label>
