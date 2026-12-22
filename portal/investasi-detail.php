@@ -267,7 +267,7 @@ require APP_ROOT . '/views/app_header.php';
           <tr><td>Uang keluar untuk belanja (termasuk PPN)</td><td class="r nowrap"><?= rupiah($c['cashOut']) ?></td></tr>
         </tbody>
       </table>
-      <p class="note">PPN dipungut dari klien dan disetor ke negara, jadi tidak dihitung sebagai keuntungan. <a class="link" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Buka di kalkulator lengkap →</a></p>
+      <p class="note">PPN dipungut dari klien dan disetor ke negara, jadi tidak dihitung sebagai keuntungan. <a class="link" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Lihat rincian perhitungan →</a></p>
     </details>
     <?php endif; ?>
   </div>

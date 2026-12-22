@@ -70,7 +70,7 @@ $active = 'pengguna';
 require APP_ROOT . '/views/app_header.php';
 ?>
 <div class="toolbar">
-  <p class="muted grow">Admin memiliki akses penuh. Investor hanya melihat proyek yang dibagikan, dokumen yang ditandai untuk investor, dan kalkulator margin.</p>
+  <p class="muted grow">Admin memiliki akses penuh. Investor hanya melihat proyek yang dibagikan, dokumen yang ditandai untuk investor, dan rincian perhitungan proyeknya.</p>
   <a class="btn btn--primary" href="?baru=1#form"><?= icon('plus', 18) ?> Tambah Pengguna</a>
 </div>
 

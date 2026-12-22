@@ -515,11 +515,11 @@ if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_
     <section class="card">
       <div class="card__head">
         <h3><?= icon('chart', 18) ?> Rencana vs aktual</h3>
-        <a class="link" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Kalkulator →</a>
+        <a class="link" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Rencana margin →</a>
       </div>
       <div class="xsum">
         <div><small>Biaya aktual</small><b><?= rupiah($xt['net']) ?></b><span class="muted small"><?= $xt['count'] ?> transaksi<?= $xt['ppn'] ? ' · di luar PPN masukan ' . rupiah($xt['ppn']) . ' (dikreditkan)' : '' ?></span></div>
-        <div><small>Rencana (kalkulator)</small><b><?= $plan !== null ? rupiah($plan) : '–' ?></b><span class="muted small"><?= $plan !== null ? 'biaya di luar PPN masukan' : 'belum dihitung' ?></span></div>
+        <div><small>Rencana margin</small><b><?= $plan !== null ? rupiah($plan) : '–' ?></b><span class="muted small"><?= $plan !== null ? 'biaya di luar PPN masukan' : 'belum dihitung' ?></span></div>
         <div><small>PPN masukan berfaktur</small><b><?= rupiah($xt['ppn']) ?></b><span class="muted small">bisa dikreditkan</span></div>
       </div>
       <?php if ($plan): ?>
@@ -529,7 +529,7 @@ if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_
             <?php if ($sales > 0): ?><br>Margin sebelum pajak: rencana <b><?= number_format(($sales - $plan) / $sales * 100, 1, ',', '.') ?>%</b> · dari biaya yang sudah tercatat <b class="<?= $sales - $xt['net'] < 0 ? 'neg' : '' ?>"><?= number_format(($sales - $xt['net']) / $sales * 100, 1, ',', '.') ?>%</b><?= $usage < 100 ? ' <span class="muted">(akan turun bila masih ada biaya yang belum dicatat)</span>' : '' ?>.<?php endif; ?></p>
         </div>
       <?php elseif ($xt['count']): ?>
-        <p class="muted small">Hitung proyek ini di <a class="link" href="<?= url('kalkulator.php?proyek=' . $id) ?>">kalkulator margin</a> untuk membandingkan rencana dengan biaya aktual.</p>
+        <p class="muted small">Hitung proyek ini di <a class="link" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Rencana Margin</a> untuk membandingkan rencana dengan biaya aktual.</p>
       <?php endif; ?>
       <?= render_category_bars($xt['cats'], $xt['total']) ?>
       <?php if ($xt['noReceipt']): ?><p class="note"><?= icon('alert', 14) ?> <?= $xt['noReceipt'] ?> biaya belum ada foto bonnya.</p><?php endif; ?>

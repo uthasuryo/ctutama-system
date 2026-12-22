@@ -26,7 +26,7 @@ if ($k['refund'] > 0 || $k['otherOut'] > 0) $lines[] = ['Pengembalian dana & lai
     <span class="small muted">per <?= tgl(date('Y-m-d')) ?></span>
   </div>
   <div class="pcash__grid">
-    <div class="pcash__hd"><span></span><span class="pcash__plan">Rencana<small>kalkulator</small></span><span class="pcash__real">Real<small>bon &amp; buku kas</small></span></div>
+    <div class="pcash__hd"><span></span><span class="pcash__plan">Rencana<small>rencana margin</small></span><span class="pcash__real">Real<small>bon &amp; buku kas</small></span></div>
     <?php foreach ($lines as [$label, $sub, $pv, $rv, $dir, $note]): ?>
       <div class="pcash__row">
         <span class="pcash__label"><?= e($label) ?><small><?= e($sub) ?></small></span>

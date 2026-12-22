@@ -38,7 +38,7 @@ $finView = $showReal ? ($act['hasData'] ? 'cmp' : 'plan') : 'plan';
   <details class="fin__wrap" id="finDetails">
     <summary class="fin__bar">
       <span class="fin__ic"><?= icon('chart', 20) ?></span>
-      <span class="fin__title"><b>Rincian keuangan</b><small><?= $showReal ? 'Rencana dari kalkulator vs real dari bon &amp; Buku Kas' : 'Rencana dari perhitungan margin · diperbarui ' . tgl($calc['updated_at'], true) ?></small></span>
+      <span class="fin__title"><b>Rincian keuangan</b><small><?= $showReal ? 'Rencana margin vs real dari bon &amp; Buku Kas' : 'Rencana margin · diperbarui ' . tgl($calc['updated_at'], true) ?></small></span>
       <span class="fin__kpis">
         <span><small>Net profit rencana</small><b class="<?= $fc['np'] < 0 ? 'neg' : '' ?>"><?= rupiah($fc['np'], true) ?></b></span>
         <?php if ($showReal): ?>
@@ -166,7 +166,7 @@ $finView = $showReal ? ($act['hasData'] ? 'cmp' : 'plan') : 'plan';
 
 <?php }; ?>
 <?php $badge = fn(string $k) => $k === 'plan'
-    ? '<p class="fbadge fbadge--plan">' . icon('calc', 14) . ' Rencana · dari kalkulator margin</p>'
+    ? '<p class="fbadge fbadge--plan">' . icon('calc', 14) . ' Rencana · dari Rencana Margin</p>'
     : '<p class="fbadge fbadge--real">' . icon('check', 14) . ' Real · dari bon di tab Biaya &amp; Buku Kas</p>'; ?>
       <?php if ($showReal): ?>
       <div class="fview" role="tablist" aria-label="Tampilan rincian">
@@ -186,7 +186,7 @@ $finView = $showReal ? ($act['hasData'] ? 'cmp' : 'plan') : 'plan';
         <p class="fnote">Perhitungan pajak adalah perkiraan; bukan pengganti pertimbangan konsultan pajak.<?= $admin ? ' Biaya yang benar-benar keluar dicatat di tab Biaya.' : '' ?></p>
         <div class="fin__act">
           <?php if ($admin): ?><a class="btn btn--line btn--sm" href="<?= url('kalkulator.php?proyek=' . $id) ?>" data-mp-open><?= icon('edit', 15) ?> Ubah perhitungan</a><?php endif; ?>
-          <a class="link small" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Kalkulator lengkap →</a>
+          <a class="link small" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Rencana Margin lengkap →</a>
         </div>
       </div>
     </div>

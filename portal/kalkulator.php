@@ -47,18 +47,28 @@ if (is_post()) {
            ON DUPLICATE KEY UPDATE inputs = VALUES(inputs), updated_by = VALUES(updated_by), updated_at = NOW()', [$year, json_encode($in), $me['id']]);
         log_activity('simpan_pajak_tahunan', (string)$year);
         flash('success', 'Data pajak tahunan ' . $year . ' disimpan.');
-        redirect('kalkulator.php?tab=tahunan&tahun=' . $year);
+        redirect('pajak.php?tahun=' . $year);
     }
     redirect('kalkulator.php');
 }
 
-$tab = ($admin && ($_GET['tab'] ?? '') === 'tahunan') ? 'tahunan' : 'proyek';
+// Pajak tahunan kini halaman sendiri (pajak.php); tautan lama ?tab=tahunan dialihkan
+if (empty($CTU_PAGE_ANNUAL) && ($_GET['tab'] ?? '') === 'tahunan') redirect('pajak.php' . (isset($_GET['tahun']) ? '?tahun=' . (int)$_GET['tahun'] : ''));
+if (!empty($CTU_PAGE_ANNUAL) && !$admin) redirect('kalkulator.php');
+$tab = !empty($CTU_PAGE_ANNUAL) ? 'tahunan' : 'proyek';
 
 /* ---------- Data tab per proyek ---------- */
+$order = "ORDER BY COALESCE(p.start_date, DATE(p.created_at)) DESC, p.id DESC";
 $projects = $admin
-    ? q_all('SELECT p.id, p.name, p.division, p.status, c.net_margin FROM projects p LEFT JOIN project_calculations c ON c.project_id = p.id ORDER BY p.division, p.name')
-    : q_all('SELECT p.id, p.name, p.division, p.status, c.net_margin FROM projects p JOIN project_investors pi ON pi.project_id = p.id AND pi.user_id = ?
-             LEFT JOIN project_calculations c ON c.project_id = p.id ORDER BY p.division, p.name', [$me['id']]);
+    ? q_all("SELECT p.id, p.name, p.division, p.status, p.client, c.net_margin FROM projects p LEFT JOIN project_calculations c ON c.project_id = p.id WHERE p.is_history = 0 $order")
+    : q_all("SELECT p.id, p.name, p.division, p.status, p.client, c.net_margin FROM projects p JOIN project_investors pi ON pi.project_id = p.id AND pi.user_id = ?
+             LEFT JOIN project_calculations c ON c.project_id = p.id WHERE p.is_history = 0 $order", [$me['id']]);
+// Pemilih proyek: dikelompokkan per status, terbaru di atas
+$projGroups = ['aktif' => ['Sedang berjalan', []], 'peluang' => ['Peluang', []], 'selesai' => ['Selesai', []], 'batal' => ['Batal', []]];
+foreach ($projects as $pp) {
+    $g = match ($pp['status']) { 'peluang' => 'peluang', 'selesai' => 'selesai', 'batal' => 'batal', default => 'aktif' };
+    $projGroups[$g][1][] = $pp;
+}
 
 $project = null;
 $saved = null;
@@ -87,32 +97,44 @@ if ($tab === 'tahunan') {
     $excluded = q_all("SELECT p.id, p.name, p.status, c.net_sales FROM project_calculations c JOIN projects p ON p.id = c.project_id WHERE c.tax_year = ? AND p.status IN ('peluang','batal') ORDER BY p.status, p.name", [$year]);
     $opsTotal = (float)q_val('SELECT COALESCE(SUM(amount - IF(has_tax_invoice, ppn_amount, 0)), 0) FROM expenses WHERE project_id IS NULL AND YEAR(expense_date) = ?', [$year]);
     $annualIn = annual_normalize(json_decode((string)q_val('SELECT inputs FROM annual_tax_inputs WHERE tax_year = ?', [$year]), true) ?: []);
+    // Basis real: biaya dari bon nyata per proyek (rumus sama dengan rencana)
+    $realCount = 0;
+    foreach ($annualRows as &$a) {
+        $pr = q_one('SELECT * FROM projects WHERE id = ?', [$a['project_id']]);
+        $ex = q_all('SELECT * FROM expenses WHERE project_id = ?', [$a['project_id']]);
+        $a['real'] = null;
+        if ($pr && $ex) {
+            $rc = project_actuals($pr, $a, $ex)['real'];
+            $a['real'] = ['o' => $rc['net'], 'e' => $rc['ebt'], 't' => $rc['wh'], 'k' => $rc['kon'], 'po' => $rc['ppnOut'], 'pi' => $rc['ppnIn'], 'pv' => (bool)$rc['pem']];
+            $realCount++;
+        }
+    }
+    unset($a);
     $uncalc = (int)q_val("SELECT COUNT(*) FROM projects p LEFT JOIN project_calculations c ON c.project_id = p.id
                           WHERE c.project_id IS NULL AND p.status NOT IN ('peluang','batal') AND p.is_history = 0 AND YEAR(COALESCE(p.start_date, p.created_at)) = ?", [$year]);
 }
 
-$pageTitle = 'Kalkulator Margin';
-$active = 'kalkulator';
+$pageTitle = $tab === 'tahunan' ? 'Pajak Tahunan' : ($admin ? 'Rencana Margin' : 'Rincian Perhitungan');
+$active = $tab === 'tahunan' ? 'pajak' : 'kalkulator';
 require APP_ROOT . '/views/app_header.php';
 ?>
-<?php if ($admin): ?>
-<div class="tabs">
-  <a href="<?= url('kalkulator.php' . ($project ? '?proyek=' . $project['id'] : '')) ?>" class="<?= $tab === 'proyek' ? 'is-on' : '' ?>"><?= icon('calc', 16) ?> Per proyek</a>
-  <a href="<?= url('kalkulator.php?tab=tahunan') ?>" class="<?= $tab === 'tahunan' ? 'is-on' : '' ?>"><?= icon('chart', 16) ?> Pajak tahunan</a>
-</div>
-<?php endif; ?>
 
 <?php if ($tab === 'proyek'): ?>
 <!-- =================== PER PROYEK =================== -->
 <div class="toolbar">
   <label class="pickproj">
     <?= icon('folder', 18) ?>
-    <select class="select" data-nav aria-label="Pilih proyek">
-      <option value="?">— Simulasi bebas (tidak terhubung proyek) —</option>
-      <?php $lastDiv = null; foreach ($projects as $pp):
-        if ($pp['division'] !== $lastDiv) { if ($lastDiv) echo '</optgroup>'; echo '<optgroup label="' . e(division_name($pp['division'])) . '">'; $lastDiv = $pp['division']; } ?>
-        <option value="?proyek=<?= (int)$pp['id'] ?>" <?= $project && $project['id'] == $pp['id'] ? 'selected' : '' ?>><?= e($pp['name']) ?><?= $pp['net_margin'] !== null ? ' · ' . number_format((float)$pp['net_margin'], 1, ',', '.') . '%' : ' · belum dihitung' ?></option>
-      <?php endforeach; if ($lastDiv) echo '</optgroup>'; ?>
+    <select class="select" data-nav data-search aria-label="Pilih proyek">
+      <option value="?" data-sub="Coba-coba angka tanpa menyimpan ke proyek">Simulasi bebas</option>
+      <?php foreach ($projGroups as [$gl, $items]): if (!$items) continue; ?>
+        <optgroup label="<?= e($gl) ?> (<?= count($items) ?>)">
+        <?php foreach ($items as $pp): ?>
+          <option value="?proyek=<?= (int)$pp['id'] ?>" <?= $project && $project['id'] == $pp['id'] ? 'selected' : '' ?>
+            data-sub="<?= e(division_name($pp['division']) . ($pp['client'] ? ' · ' . $pp['client'] : '')) ?>"
+            data-badge="<?= $pp['net_margin'] !== null ? e(number_format((float)$pp['net_margin'], 1, ',', '.') . '%') : 'belum dihitung' ?>"><?= e($pp['name']) ?></option>
+        <?php endforeach; ?>
+        </optgroup>
+      <?php endforeach; ?>
     </select>
   </label>
   <?php if ($project): ?>
@@ -263,11 +285,16 @@ require APP_ROOT . '/views/app_header.php';
 <div class="toolbar">
   <label class="pickproj"><?= icon('clock', 18) ?>
     <select class="select" data-nav aria-label="Tahun pajak">
-      <?php foreach ($years as $y): ?><option value="?tab=tahunan&amp;tahun=<?= $y ?>" <?= $y === $year ? 'selected' : '' ?>>Tahun pajak <?= $y ?></option><?php endforeach; ?>
-      <option value="?tab=tahunan&amp;tahun=<?= max($years) + 1 ?>">Tahun pajak <?= max($years) + 1 ?></option>
+      <?php foreach ($years as $y): ?><option value="?tahun=<?= $y ?>" <?= $y === $year ? 'selected' : '' ?>>Tahun pajak <?= $y ?></option><?php endforeach; ?>
+      <option value="?tahun=<?= max($years) + 1 ?>">Tahun pajak <?= max($years) + 1 ?></option>
     </select>
   </label>
+  <div class="fview fview--inline" role="tablist" aria-label="Basis perhitungan">
+    <button type="button" role="tab" data-basis="plan" aria-selected="true">Dari rencana</button>
+    <button type="button" role="tab" data-basis="real" aria-selected="false" <?= $realCount ? '' : 'disabled title="Belum ada proyek dengan bon"' ?>>Dari biaya real</button>
+  </div>
 </div>
+<div class="alert alert--info"><?= icon('info', 18) ?> <span><b>Perkiraan</b>, bukan hitungan SPT. <span data-basis-note="plan">Dihitung dari rencana margin tiap proyek.</span><span data-basis-note="real" hidden>Laba proyek memakai biaya dari bon yang sudah dicatat<?= $realCount < count($annualRows) ? '; ' . (count($annualRows) - $realCount) . ' proyek belum punya bon sehingga tetap memakai rencana' : '' ?>.</span> Halaman SPT Tahunan lengkap menyusul.</span></div>
 
 <div class="calc" id="annual">
   <div class="calc__in">
@@ -276,14 +303,14 @@ require APP_ROOT . '/views/app_header.php';
       <?php if ($annualRows): ?>
         <div class="tablewrap">
           <table class="table table--sm">
-            <thead><tr><th>Proyek</th><th class="r">Omzet (DPP)</th><th class="r">Laba sblm pajak</th><th class="r">PPh dipotong</th><th class="r">PPN K / M</th></tr></thead>
+            <thead><tr><th>Proyek</th><th class="r">Omzet (DPP)</th><th class="r">Laba sblm pajak<small class="th-sub">rencana / real</small></th><th class="r">PPh dipotong</th><th class="r">PPN K / M</th></tr></thead>
             <tbody>
               <?php foreach ($annualRows as $a): $dv = divisions()[$a['division']]; ?>
                 <tr>
                   <td><a href="<?= url('kalkulator.php?proyek=' . $a['project_id']) ?>" class="doc"><span class="dot" style="--dc:<?= e($dv['color']) ?>"></span><div><b><?= e($a['name']) ?></b>
                     <small><?= $a['is_final'] ? 'PPh final konstruksi' : 'PPh Badan' ?><?= $a['ppn_by_client'] ? ' · PPN dipungut klien' : '' ?></small></div></a></td>
                   <td class="r nowrap"><?= rupiah($a['net_sales']) ?></td>
-                  <td class="r nowrap <?= $a['ebt'] < 0 ? 'neg' : '' ?>"><?= rupiah($a['ebt']) ?></td>
+                  <td class="r nowrap"><span class="<?= $a['ebt'] < 0 ? 'neg' : '' ?>"><?= rupiah($a['ebt']) ?></span><br><small class="<?= $a['real'] ? ($a['real']['e'] < 0 ? 'neg' : 'realv') : 'muted' ?>"><?= $a['real'] ? 'real ' . rupiah($a['real']['e']) : 'belum ada bon' ?></small></td>
                   <td class="r nowrap"><?= rupiah($a['withholding']) ?></td>
                   <td class="r nowrap small"><?= rupiah($a['ppn_out'], true) ?><br><span class="muted"><?= rupiah($a['ppn_in'], true) ?></span></td>
                 </tr>
@@ -292,7 +319,7 @@ require APP_ROOT . '/views/app_header.php';
           </table>
         </div>
       <?php else: ?>
-        <div class="empty"><?= icon('calc', 28) ?><p>Belum ada perhitungan proyek dengan tahun pajak <?= $year ?>. Hitung dan simpan proyek di tab "Per proyek".</p></div>
+        <div class="empty"><?= icon('calc', 28) ?><p>Belum ada perhitungan proyek dengan tahun pajak <?= $year ?>. Hitung dan simpan rencana proyek di menu <a class="link" href="<?= url('kalkulator.php') ?>">Rencana Margin</a>.</p></div>
       <?php endif; ?>
       <?php if ($excluded): ?>
         <p class="note note--pad"><?= icon('info', 15) ?> <span><?= count($excluded) ?> proyek tidak dihitung karena belum jadi atau batal:
@@ -371,7 +398,7 @@ require APP_ROOT . '/views/app_header.php';
     'annual' => $annualIn,
     'projects' => array_map(fn($a) => [
         'o' => (float)$a['net_sales'], 'e' => (float)$a['ebt'], 't' => (float)$a['withholding'], 'k' => (bool)$a['is_final'],
-        'po' => (float)$a['ppn_out'], 'pi' => (float)$a['ppn_in'], 'pv' => (bool)$a['ppn_by_client'],
+        'po' => (float)$a['ppn_out'], 'pi' => (float)$a['ppn_in'], 'pv' => (bool)$a['ppn_by_client'], 'r' => $a['real'],
     ], $annualRows),
 ], JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php endif; ?>

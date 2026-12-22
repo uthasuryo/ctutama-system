@@ -218,7 +218,13 @@
     if (o) { e.preventDefault(); open(); return; }
     if (isOpen && e.target.closest('[data-mp-close]')) requestClose();
   });
-  $('mpFull').addEventListener('click', e => { if (isDirty() && !confirm('Perubahan di panel belum disimpan. Tetap buka kalkulator lengkap?')) e.preventDefault(); else { isOpen = false; } });
+  $('mpFull').addEventListener('click', e => {
+    if (!isDirty()) { isOpen = false; return; }
+    e.preventDefault();
+    const href = e.currentTarget.href;
+    window.ctuConfirm('Perubahan di panel belum disimpan. Tetap buka halaman Rencana Margin?', { title: 'Perubahan belum disimpan', ok: 'Buka tanpa menyimpan', danger: false })
+      .then(ok => { if (ok) { isOpen = false; location.href = href; } });
+  });
 
   document.addEventListener('keydown', e => {
     if (!isOpen) return;

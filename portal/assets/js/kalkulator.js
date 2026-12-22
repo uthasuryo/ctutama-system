@@ -136,12 +136,13 @@
       var j = $('jenis').value;
       if (j === 'j' && pnum($('wh').value) === 0) $('wh').value = 2;
       if (j === 'b' && pnum($('wh').value) === 2) $('wh').value = 0;
-      if (confirm('Ganti daftar biaya dengan contoh untuk jenis proyek ini?\n(Pilih Batal untuk mempertahankan biaya yang sudah diisi.)')) {
+      ui(); calc();
+      window.ctuConfirm('Ganti daftar biaya dengan contoh untuk jenis proyek ini?\n\nBiaya yang sudah diisi akan diganti.', { title: 'Pakai contoh biaya?', ok: 'Ya, ganti', cancel: 'Pertahankan biaya', danger: false }).then(function (ok) {
+        if (!ok) return;
         var base = money($('jual')) || 1e8;
         rows = C.defaults[j].map(function (r) { return { n: r.n, a: Math.round(r.a * base / 1e8), f: r.f }; });
-        renderRows();
-      }
-      ui(); calc();
+        renderRows(); ui(); calc();
+      });
     });
 
     var form = $('saveForm');
@@ -160,7 +161,18 @@
      MODE TAHUNAN
      ========================================================= */
   if (C.mode === 'tahunan') {
-    var A = C.annual, P = C.projects;
+    var A = C.annual, P0 = C.projects, basis = 'plan';
+    var P = P0;
+    document.querySelectorAll('[data-basis]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.disabled) return;
+        basis = b.dataset.basis;
+        P = P0.map(function (p) { return basis === 'real' && p.r ? p.r : p; });
+        document.querySelectorAll('[data-basis]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+        document.querySelectorAll('[data-basis-note]').forEach(function (n) { n.hidden = n.dataset.basisNote !== basis; });
+        calcA();
+      });
+    });
     ['omLain', 'opex', 'kor', 'komp', 'p23', 'p25'].forEach(function (k) { setMoney($(k), A[k]); });
     $('arate').value = A.rate;
 

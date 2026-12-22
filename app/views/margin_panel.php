@@ -76,7 +76,7 @@ $seg = function (string $name, array $opts, string $label) {
           <div><dt>PPN</dt><dd id="mpRPpn"></dd></div>
           <div><dt>Modal keluar (termasuk PPN masukan)</dt><dd id="mpRCash"></dd></div>
         </dl>
-        <a class="link small" href="<?= url('kalkulator.php?proyek=' . $id) ?>" id="mpFull">Buka kalkulator lengkap (arus kas, PPN tertahan, harga jual minimum) →</a>
+        <a class="link small" href="<?= url('kalkulator.php?proyek=' . $id) ?>" id="mpFull">Buka halaman Rencana Margin (arus kas, PPN tertahan, harga jual minimum) →</a>
       </section>
     </div>
 

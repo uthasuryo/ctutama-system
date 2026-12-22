@@ -142,7 +142,7 @@ require APP_ROOT . '/views/app_header.php';
       <h3 class="card__title">Untuk pajak tahunan</h3>
       <p class="small">Total biaya kantor <?= $year ?> setelah dikurangi PPN masukan berfaktur (<?= rupiah($t['ppn']) ?>): <b><?= rupiah($t['net']) ?></b>.</p>
       <p class="muted small">Angka ini bisa langsung dipakai sebagai "Biaya operasional setahun" di kalkulator pajak tahunan.</p>
-      <a class="btn btn--line btn--sm btn--block" href="<?= url('kalkulator.php?tab=tahunan&tahun=' . $year) ?>"><?= icon('calc', 16) ?> Buka pajak tahunan <?= $year ?></a>
+      <a class="btn btn--line btn--sm btn--block" href="<?= url('pajak.php?tahun=' . $year) ?>"><?= icon('calc', 16) ?> Buka pajak tahunan <?= $year ?></a>
     </section>
   </div>
 </div>

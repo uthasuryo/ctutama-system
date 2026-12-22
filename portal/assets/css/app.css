@@ -1630,3 +1630,69 @@ html.mp-lock .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .fcmp__row { font-size: .8rem; }
   .fcmp__diff { grid-column: 2 / -1; font-size: .72rem; margin-top: -4px; }
 }
+
+/* ===== Pajak tahunan ===== */
+.fview--inline { margin: 0; }
+.fview button:disabled { opacity: .45; cursor: not-allowed; }
+.th-sub { display: block; font-size: .66rem; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); }
+.realv { color: var(--good-ink); font-weight: 700; }
+
+/* ===== Dialog konfirmasi ===== */
+dialog.cdlg { border: 0; padding: 22px 22px 18px; border-radius: 18px; width: min(440px, calc(100vw - 28px)); background: #fff; color: var(--ink); box-shadow: 0 24px 60px -20px rgba(10, 21, 32, .45); animation: cdlgIn .16s var(--ease); }
+dialog.cdlg::backdrop { background: rgba(10, 21, 32, .45); }
+@keyframes cdlgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+.cdlg__head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.cdlg__ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #EAF5FB; color: #146A93; }
+.cdlg--danger .cdlg__ic { background: var(--bad-bg); color: var(--bad-ink); }
+.cdlg__title { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.cdlg__body { color: #46525C; font-size: .92rem; line-height: 1.55; max-height: 50vh; overflow: auto; }
+.cdlg__body p { margin: 0 0 8px; }
+.cdlg__body ul { margin: 4px 0 10px; padding: 10px 12px 10px 28px; background: #F6F4F1; border-radius: 10px; }
+.cdlg__body li { margin: 2px 0; }
+.cdlg__foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+@media (max-width: 480px) { .cdlg__foot .btn { flex: 1; justify-content: center; } }
+
+/* ===== Dropdown kustom ===== */
+.csel-native { transition: none !important; position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden; clip-path: inset(50%); border: 0 !important; opacity: 0; pointer-events: none; }
+.csel { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; min-width: 0; max-width: 100%; }
+.f .csel, .form .csel:not(.select) { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #FCFBF9; transition: .15s; }
+.csel:focus-visible, .csel.is-open { outline: 0; border-color: var(--blue); background: #fff; box-shadow: 0 0 0 3px rgba(41, 170, 227, .14); }
+.pickproj .csel.is-open, .pickproj .csel:focus-visible { box-shadow: none; }
+.csel:disabled { opacity: .55; cursor: not-allowed; }
+.csel.is-invalid { border-color: var(--bad) !important; }
+.csel.is-placeholder .csel__val { color: var(--muted); }
+.csel__txt { display: grid; min-width: 0; flex: 1; }
+.csel__val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csel__sub { font-size: .74rem; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csel__chev { flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.csel.is-open .csel__chev { transform: translateY(2px) rotate(-135deg); }
+.selbar .csel { font-size: .85rem; padding: 7px 8px; border-radius: 9px; border: 0; background: #fff; }
+
+.csel-pop { position: absolute; z-index: 400; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 40px -16px rgba(10, 21, 32, .35); padding: 6px; display: flex; flex-direction: column; max-height: 360px; animation: dpIn .12s var(--ease); }
+.csel-pop__search { margin: 2px 2px 6px; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 10px; font: inherit; font-size: .88rem; background: #FCFBF9; outline: 0; }
+.csel-pop__search:focus { border-color: var(--blue); background: #fff; }
+.csel-pop__list { overflow-y: auto; outline: 0; overscroll-behavior: contain; }
+.csel-pop__grp { padding: 10px 10px 4px; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); position: sticky; top: 0; background: #fff; }
+.csel-pop__opt { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 9px 10px; border-radius: 9px; cursor: pointer; font-size: .9rem; }
+.csel-pop__opt small { grid-column: 1; color: var(--muted); font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csel-pop__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.csel-pop__badge { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-size: .72rem; font-weight: 800; color: var(--muted); background: #F2EFEA; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.csel-pop__opt.is-active { background: #F2F9FD; }
+.csel-pop__opt[aria-selected="true"] { background: #E6F4FB; font-weight: 700; }
+.csel-pop__opt[aria-selected="true"] .csel-pop__t::before { content: "✓ "; color: var(--blue); }
+.csel-pop__opt[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.csel-pop__empty { margin: 0; padding: 14px 10px; color: var(--muted); font-size: .86rem; text-align: center; }
+.csel-scrim { position: fixed; inset: 0; z-index: 390; background: rgba(10, 21, 32, .45); animation: dpIn .12s var(--ease); }
+.csel-pop--sheet { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 78vh; border-radius: 20px 20px 0 0; padding: 8px 10px calc(14px + env(safe-area-inset-bottom)); animation: cselUp .2s var(--ease); }
+@keyframes cselUp { from { transform: translateY(30px); opacity: 0; } }
+.csel-pop__hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 6px 10px; }
+.csel-pop__hd b { font-size: 1rem; }
+.csel-pop__x { width: 36px; height: 36px; border: 0; border-radius: 10px; background: #F2EFEA; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+.csel-pop--sheet .csel-pop__opt { padding: 12px 10px; font-size: .95rem; }
+html.csel-lock { overflow: hidden; }
+.pickproj .csel { flex: 1; width: 100%; }
+@media (max-width: 700px) { .pickproj { width: 100%; flex: 1 1 100%; grid-column: 1 / -1; } }
+/* Tombol dropdown kustom boleh menyempit; teks panjang dipotong dengan "…" */
+.csel { overflow: hidden; }
+.f, .fgrid > *, .toolbar > *, .kfilter > *, .pagehead__act > * { min-width: 0; }
+.f .csel, .fgrid .csel { width: 100%; }

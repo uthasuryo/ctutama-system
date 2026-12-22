@@ -20,7 +20,8 @@ $groups = [
     ['Keuangan', false, [
         ['keuangan.php', 'keuangan', 'Buku Kas', 'book', true],
         ['pengeluaran.php', 'pengeluaran', 'Biaya Kantor', 'wallet', true],
-        ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Kalkulator Margin' : 'Rincian Perhitungan', 'calc', false],
+        ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Rencana Margin' : 'Rincian Perhitungan', 'calc', false],
+        ['pajak.php', 'pajak', 'Pajak Tahunan', 'chart', true],
     ]],
     ['Dokumen', false, [
         ['pengalaman.php', 'pengalaman', 'Daftar Pengalaman', 'award', true],

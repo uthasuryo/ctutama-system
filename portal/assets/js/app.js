@@ -116,7 +116,14 @@
       const op = e.submitter ? e.submitter.value : '';
       const n = boxes().filter(b => b.checked).length;
       if (!n) { e.preventDefault(); return; }
-      if (op === 'delete' && !confirm('Hapus ' + n + ' foto yang dipilih? Tindakan ini tidak bisa dibatalkan.')) e.preventDefault();
+      if (op === 'delete' && bulk.dataset.ok !== '1') {
+        e.preventDefault();
+        window.ctuConfirm('Hapus ' + n + ' foto yang dipilih? Tindakan ini tidak bisa dibatalkan.', { danger: true, ok: 'Ya, hapus ' + n + ' foto' }).then(ok => {
+          if (ok) { bulk.dataset.ok = '1'; bulk.requestSubmit(e.submitter); }
+        });
+        return;
+      }
+      delete bulk.dataset.ok;
       if (op === 'move' && !bulk.querySelector('select[name=target_album]').value) { e.preventDefault(); bulk.querySelector('select').focus(); }
       if (op) { const h = document.createElement('input'); h.type = 'hidden'; h.name = 'op'; h.value = op; bulk.append(h); }
     });
@@ -183,10 +190,7 @@
   // Tombol cetak (CSP melarang onclick inline)
   document.querySelectorAll('[data-print]').forEach(b => b.addEventListener('click', () => window.print()));
 
-  // Konfirmasi sebelum aksi berbahaya
-  document.querySelectorAll('form[data-confirm]').forEach(f => {
-    f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
-  });
+  // Konfirmasi sebelum aksi berbahaya: ditangani pilih.js (ctuConfirm) untuk semua form[data-confirm]
 
   // Baris tabel yang bisa diklik
   document.querySelectorAll('tr[data-href]').forEach(tr => {
