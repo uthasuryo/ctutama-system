@@ -353,7 +353,13 @@ require APP_ROOT . '/views/app_header.php';
   <?php endforeach; ?>
 </nav>
 
-<?php if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_detail.php'; ?>
+<?php
+// Keuangan proyek: rencana (kalkulator) vs real (bon & Buku Kas). Investor hanya bila biaya dibuka untuknya.
+$showReal = !$hist && ($admin || $p['costs_visible_to_investor']);
+$act = ($tab === 'ringkasan' && $showReal) ? project_actuals($p, $calc ?: null, $expenses) : null;
+if ($act && ($calc || $act['hasData'])) require APP_ROOT . '/views/project_cash.php';
+if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_detail.php';
+?>
 <div class="cols cols--detail" data-tab="<?= e($tab) ?>">
   <div class="stack">
 
@@ -512,7 +518,7 @@ require APP_ROOT . '/views/app_header.php';
         <a class="link" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Kalkulator →</a>
       </div>
       <div class="xsum">
-        <div><small>Biaya aktual</small><b><?= rupiah($xt['net']) ?></b><span class="muted small"><?= $xt['count'] ?> transaksi<?= $xt['ppn'] ? ' · tanpa PPN berfaktur' : '' ?></span></div>
+        <div><small>Biaya aktual</small><b><?= rupiah($xt['net']) ?></b><span class="muted small"><?= $xt['count'] ?> transaksi<?= $xt['ppn'] ? ' · di luar PPN masukan ' . rupiah($xt['ppn']) . ' (dikreditkan)' : '' ?></span></div>
         <div><small>Rencana (kalkulator)</small><b><?= $plan !== null ? rupiah($plan) : '–' ?></b><span class="muted small"><?= $plan !== null ? 'biaya di luar PPN masukan' : 'belum dihitung' ?></span></div>
         <div><small>PPN masukan berfaktur</small><b><?= rupiah($xt['ppn']) ?></b><span class="muted small">bisa dikreditkan</span></div>
       </div>

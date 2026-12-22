@@ -49,7 +49,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     header('Cache-Control: private, no-store');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
-    fputcsv($out, ['Tanggal', 'Jenis', 'Proyek', 'Kategori', 'Vendor', 'Keterangan', 'Nominal', 'Faktur pajak', 'PPN masukan', 'Biaya tanpa PPN berfaktur', 'Bon terlampir'], ';');
+    fputcsv($out, ['Tanggal', 'Jenis', 'Proyek', 'Kategori', 'Vendor', 'Keterangan', 'Nominal', 'Faktur pajak', 'PPN masukan', 'Biaya di luar PPN masukan', 'Bon terlampir'], ';');
     foreach ($rows as $r) {
         $ppn = $r['has_tax_invoice'] ? (float)$r['ppn_amount'] : 0;
         fputcsv($out, array_map($cell, [
@@ -140,7 +140,7 @@ require APP_ROOT . '/views/app_header.php';
     </section>
     <section class="card">
       <h3 class="card__title">Untuk pajak tahunan</h3>
-      <p class="small">Total biaya kantor <?= $year ?> tanpa PPN berfaktur: <b><?= rupiah($t['net']) ?></b>.</p>
+      <p class="small">Total biaya kantor <?= $year ?> setelah dikurangi PPN masukan berfaktur (<?= rupiah($t['ppn']) ?>): <b><?= rupiah($t['net']) ?></b>.</p>
       <p class="muted small">Angka ini bisa langsung dipakai sebagai "Biaya operasional setahun" di kalkulator pajak tahunan.</p>
       <a class="btn btn--line btn--sm btn--block" href="<?= url('kalkulator.php?tab=tahunan&tahun=' . $year) ?>"><?= icon('calc', 16) ?> Buka pajak tahunan <?= $year ?></a>
     </section>

@@ -1,50 +1,68 @@
 <?php
 /**
- * Rincian keuangan proyek (rencana) di tab Ringkasan — tampil langsung, tanpa pindah halaman.
- * Dihitung dari isian perhitungan margin yang tersimpan dengan rumus yang sama (margin_calc).
- * Butuh: $p, $id, $admin, $calc (baris project_calculations).
+ * Rincian keuangan proyek di tab Ringkasan: Rencana (kalkulator), Real (bon & Buku Kas), dan Perbandingan.
+ * Rumus keduanya sama (margin_calc); real memakai bon nyata dengan PPN faktur aktual.
+ * Butuh: $p, $id, $admin, $calc (baris project_calculations), $act (project_actuals) atau null, $showReal.
  */
-$fi = margin_normalize(json_decode((string)$calc['inputs'], true) ?: []);
-$fc = margin_calc($fi);
-$net = $fc['net'];
-$pctOf = fn(float $v) => $net > 0 ? $v / $net * 100 : null;
 $pf = fn($v, int $d = 1) => $v === null ? '–' : number_format((float)$v, $d, ',', '.') . '%';
 $neg = fn($v) => $v < 0 ? ' neg' : '';
 
-// Rincian per baris biaya (nilai tanpa PPN + PPN masukan bila berfaktur)
+// Rencana
+$fi = margin_normalize(json_decode((string)$calc['inputs'], true) ?: []);
+$fc = margin_calc($fi);
 $r = $fi['ppn'] / 100;
 $inc = $fi['costMode'] === 'in';
-$rows = [];
+$planRows = [];
 foreach ($fi['rows'] as $k => $row) {
     $a = (float)$row['a'];
     $n = $a; $pp = 0.0;
     if ($row['f']) {
         if ($inc) { $n = $a / (1 + $r); $pp = $a - $n; } else { $pp = $a * $r; }
     }
-    $rows[] = ['name' => $row['n'] ?: 'Biaya ' . ($k + 1), 'dpp' => $n, 'ppn' => $pp, 'f' => $row['f'], 'first' => $k === 0];
+    $planRows[] = ['name' => $row['n'] ?: 'Biaya ' . ($k + 1), 'dpp' => $n, 'ppn' => $pp, 'f' => $row['f'], 'first' => $k === 0, 'note' => ''];
 }
-$hppName = $rows[0]['name'] ?? 'Harga pokok';
-$other = $fc['cost'] - $fc['hpp'];
-$pphLabel = $fc['kon'] ? 'PPh final konstruksi' : ($fc['scheme'] === 'final' ? 'PPh final 0,5%' : 'PPh Badan ' . $pf($fc['t'] * 100, 0));
-$whLabel = $fc['kon'] ? 'PPh final dipotong klien' : ($fi['jenis'] === 'j' ? 'PPh 23 dipotong klien' : 'PPh 22 dipungut klien');
-$seg = fn($v) => $net > 0 ? max(0, $v) / $net * 100 : 0;
-$target = (float)$fi['target'];
-$gap = $fc['need'] !== null ? $net - $fc['need'] : null;
+// Real
+$showReal = !empty($showReal) && !empty($act);
+if ($showReal) {
+    $ri = $act['realInputs'];
+    $rc = $act['real'];
+    $realRows = [];
+    foreach ($act['rows'] as $k => $row) {
+        $realRows[] = ['name' => $row['n'], 'dpp' => $row['a'] - $row['p'], 'ppn' => $row['p'], 'f' => $row['f'], 'first' => $k === 0,
+            'note' => $row['count'] . ' bon' . ($row['noF'] ? ' · ' . $row['noF'] . ' tanpa faktur' : '')];
+    }
+}
+$finView = $showReal ? ($act['hasData'] ? 'cmp' : 'plan') : 'plan';
 ?>
 <section class="fin" id="rincian" data-live="rincian">
   <details class="fin__wrap" id="finDetails">
     <summary class="fin__bar">
       <span class="fin__ic"><?= icon('chart', 20) ?></span>
-      <span class="fin__title"><b>Rincian keuangan</b><small>Rencana dari perhitungan margin · diperbarui <?= tgl($calc['updated_at'], true) ?></small></span>
+      <span class="fin__title"><b>Rincian keuangan</b><small><?= $showReal ? 'Rencana dari kalkulator vs real dari bon &amp; Buku Kas' : 'Rencana dari perhitungan margin · diperbarui ' . tgl($calc['updated_at'], true) ?></small></span>
       <span class="fin__kpis">
-        <span><small>Net profit</small><b class="<?= $fc['np'] < 0 ? 'neg' : 'pos' ?>"><?= rupiah($fc['np'], true) ?></b></span>
+        <span><small>Net profit rencana</small><b class="<?= $fc['np'] < 0 ? 'neg' : '' ?>"><?= rupiah($fc['np'], true) ?></b></span>
+        <?php if ($showReal): ?>
+        <span><small>Net profit real</small><b class="<?= $rc['np'] < 0 ? 'neg' : 'pos' ?>"><?= rupiah($rc['np'], true) ?></b></span>
+        <span><small>Margin real</small><b class="<?= $rc['np'] < 0 ? 'neg' : 'pos' ?>"><?= $pf($rc['npm']) ?></b></span>
+        <?php else: ?>
         <span><small>Margin</small><b class="<?= $fc['np'] < 0 ? 'neg' : 'pos' ?>"><?= $pf($fc['npm']) ?></b></span>
         <span><small>Modal keluar</small><b><?= rupiah($fc['cashOut'], true) ?></b></span>
+        <?php endif; ?>
       </span>
       <span class="fin__chev" aria-hidden="true"></span>
     </summary>
 
     <div class="fin__body">
+<?php $finPanel = function (array $fi, array $fc, array $rowsD, string $kind) use ($pf, $neg, $admin) {
+    $net = $fc['net'];
+    $pctOf = fn(float $v) => $net > 0 ? $v / $net * 100 : null;
+    $hppName = $rowsD[0]['name'] ?? 'Harga pokok';
+    $other = $fc['cost'] - $fc['hpp'];
+    $pphLabel = $fc['kon'] ? 'PPh final konstruksi' : ($fc['scheme'] === 'final' ? 'PPh final 0,5%' : 'PPh Badan ' . $pf($fc['t'] * 100, 0));
+    $whLabel = $fc['kon'] ? 'PPh final dipotong klien' : ($fi['jenis'] === 'j' ? 'PPh 23 dipotong klien' : 'PPh 22 dipungut klien');
+    $seg = fn($v) => $net > 0 ? max(0, $v) / $net * 100 : 0;
+    $target = (float)$fi['target'];
+    $gap = $fc['need'] !== null ? $net - $fc['need'] : null; ?>
       <div class="fin__grid">
         <div class="fin__col">
           <!-- Laba rugi -->
@@ -67,19 +85,19 @@ $gap = $fc['need'] !== null ? $net - $fc['need'] : null;
 
           <!-- Rincian biaya -->
           <details class="fsec" open>
-            <summary>Rincian biaya <span class="fsec__n"><?= count($rows) ?></span></summary>
+            <summary>Rincian biaya <span class="fsec__n"><?= count($rowsD) ?></span></summary>
             <div class="ftable">
               <div class="ftable__head"><span>Biaya</span><span>Nilai (tanpa PPN)</span><span>PPN masukan</span></div>
-              <?php foreach ($rows as $row): ?>
+              <?php foreach ($rowsD as $row): ?>
                 <div class="ftable__row">
-                  <span class="ftable__name"><?= e($row['name']) ?><?php if ($row['first']): ?> <em class="ftag">harga pokok</em><?php endif; ?><?php if ($row['f']): ?> <em class="ftag ftag--ok">faktur</em><?php endif; ?><small><?= $pf($pctOf($row['dpp'])) ?> dari penjualan</small></span>
+                  <span class="ftable__name"><?= e($row['name']) ?><?php if ($row['first']): ?> <em class="ftag">harga pokok</em><?php endif; ?><?php if ($row['f']): ?> <em class="ftag ftag--ok">faktur</em><?php endif; ?><small><?= $pf($pctOf($row['dpp'])) ?> dari penjualan<?= $row['note'] ? ' · ' . e($row['note']) : '' ?></small></span>
                   <span class="r"><?= rupiah($row['dpp']) ?></span>
                   <span class="r muted<?= $row['ppn'] > 0 ? '' : ' is-none' ?>"><?= $row['ppn'] > 0 ? rupiah($row['ppn']) : '–' ?></span>
                 </div>
               <?php endforeach; ?>
               <div class="ftable__row ftable__tot"><span>Total</span><span class="r"><?= rupiah($fc['cost']) ?></span><span class="r muted<?= $fc['ppnIn'] > 0 ? '' : ' is-none' ?>"><?= rupiah($fc['ppnIn']) ?></span></div>
             </div>
-            <p class="fnote"><?= $fi['costMode'] === 'in' ? 'Nominal berfaktur diisi sudah termasuk PPN; nilai di atas sudah dipisahkan dari PPN.' : 'Nominal berfaktur diisi belum termasuk PPN.' ?> Biaya tanpa faktur dihitung penuh sebagai biaya.</p>
+            <p class="fnote"><?php if ($kind === 'real'): ?>Dari bon di tab Biaya, dikelompokkan per kategori. PPN masukan sesuai angka faktur tiap bon; bon tanpa faktur dihitung penuh sebagai biaya.<?php else: ?><?= $fi['costMode'] === 'in' ? 'Nominal berfaktur diisi sudah termasuk PPN; nilai di atas sudah dipisahkan dari PPN.' : 'Nominal berfaktur diisi belum termasuk PPN.' ?> Biaya tanpa faktur dihitung penuh sebagai biaya.<?php endif; ?></p>
           </details>
         </div>
 
@@ -127,6 +145,7 @@ $gap = $fc['need'] !== null ? $net - $fc['need'] : null;
             </dl>
           </details>
 
+          <?php if ($kind === 'plan'): ?>
           <!-- Harga jual minimum -->
           <details class="fsec" open>
             <summary>Harga jual untuk target <?= $pf($target) ?></summary>
@@ -141,11 +160,30 @@ $gap = $fc['need'] !== null ? $net - $fc['need'] : null;
               <p class="fnote">Target margin terlalu tinggi untuk dicapai dengan skema pajak ini.</p>
             <?php endif; ?>
           </details>
+          <?php endif; ?>
         </div>
       </div>
 
+<?php }; ?>
+<?php $badge = fn(string $k) => $k === 'plan'
+    ? '<p class="fbadge fbadge--plan">' . icon('calc', 14) . ' Rencana · dari kalkulator margin</p>'
+    : '<p class="fbadge fbadge--real">' . icon('check', 14) . ' Real · dari bon di tab Biaya &amp; Buku Kas</p>'; ?>
+      <?php if ($showReal): ?>
+      <div class="fview" role="tablist" aria-label="Tampilan rincian">
+        <button type="button" role="tab" data-fin-view="cmp" aria-selected="<?= $finView === 'cmp' ? 'true' : 'false' ?>">Perbandingan</button>
+        <button type="button" role="tab" data-fin-view="plan" aria-selected="<?= $finView === 'plan' ? 'true' : 'false' ?>">Rencana</button>
+        <button type="button" role="tab" data-fin-view="real" aria-selected="<?= $finView === 'real' ? 'true' : 'false' ?>">Real</button>
+      </div>
+      <div data-fin-panel="cmp" <?= $finView === 'cmp' ? '' : 'hidden' ?>><?php require APP_ROOT . '/views/finance_compare.php'; ?></div>
+      <?php endif; ?>
+      <div data-fin-panel="plan" <?= $finView === 'plan' ? '' : 'hidden' ?>><?= $badge('plan') ?><?php $finPanel($fi, $fc, $planRows, 'plan'); ?></div>
+      <?php if ($showReal): ?>
+      <div data-fin-panel="real" <?= $finView === 'real' ? '' : 'hidden' ?>><?= $badge('real') ?>
+        <p class="fnote fnote--top">Dihitung dari <?= $act['exp']['count'] ?> bon yang sudah dicatat dengan nilai kontrak &amp; skema pajak yang sama dengan rencana. Selama masih ada belanja yang belum dicatat, angka real akan berubah.</p>
+        <?php $finPanel($ri, $rc, $realRows, 'real'); ?></div>
+      <?php endif; ?>
       <div class="fin__foot">
-        <p class="fnote">Angka rencana berdasarkan perhitungan margin yang tersimpan; bukan pengganti pertimbangan konsultan pajak.<?= $admin ? ' Biaya yang benar-benar keluar dicatat di tab Biaya.' : '' ?></p>
+        <p class="fnote">Perhitungan pajak adalah perkiraan; bukan pengganti pertimbangan konsultan pajak.<?= $admin ? ' Biaya yang benar-benar keluar dicatat di tab Biaya.' : '' ?></p>
         <div class="fin__act">
           <?php if ($admin): ?><a class="btn btn--line btn--sm" href="<?= url('kalkulator.php?proyek=' . $id) ?>" data-mp-open><?= icon('edit', 15) ?> Ubah perhitungan</a><?php endif; ?>
           <a class="link small" href="<?= url('kalkulator.php?proyek=' . $id) ?>">Kalkulator lengkap →</a>

@@ -120,7 +120,10 @@ function margin_calc(array $i): array
         $a = (float)$x['a'];
         $n = $a;
         $p = 0.0;
-        if ($x['f']) {
+        if ($x['f'] && isset($x['p'])) {
+            // Realisasi: PPN masukan sesuai faktur (nominal termasuk PPN)
+            $p = min($a, max(0.0, (float)$x['p'])); $n = $a - $p;
+        } elseif ($x['f']) {
             if ($inc) { $n = $a / (1 + $r); $p = $a - $n; } else { $p = $a * $r; }
         }
         $cost += $n; $ppnIn += $p; $cashOut += $n + $p;

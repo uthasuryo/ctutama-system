@@ -334,6 +334,23 @@
   };
   finInit();
   document.addEventListener('live:updated', finInit);
+
+  /* Rincian keuangan: tampilan Perbandingan / Rencana / Real (pilihan terakhir diingat) */
+  const VIEW_KEY = 'ctu-fin-view';
+  const setFinView = (v, save) => {
+    const tabs = document.querySelectorAll('[data-fin-view]');
+    if (!tabs.length || !document.querySelector(`[data-fin-panel="${v}"]`)) return;
+    tabs.forEach(t => t.setAttribute('aria-selected', t.dataset.finView === v ? 'true' : 'false'));
+    document.querySelectorAll('[data-fin-panel]').forEach(p => { p.hidden = p.dataset.finPanel !== v; });
+    if (save) { try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* abaikan */ } }
+  };
+  const viewInit = () => { try { const v = localStorage.getItem(VIEW_KEY); if (v) setFinView(v, false); } catch (e) { /* abaikan */ } };
+  viewInit();
+  document.addEventListener('live:updated', viewInit);
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-fin-view]');
+    if (t) setFinView(t.dataset.finView, true);
+  });
   document.addEventListener('click', e => {
     const o = e.target.closest('[data-fin-open]');
     const d = document.getElementById('finDetails');

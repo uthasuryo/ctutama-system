@@ -330,7 +330,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
     <label class="f"><span>Proyek <em class="opt" data-proj-opt>· opsional</em></span>
       <select name="project_id">
         <option value="">— Tidak terkait proyek —</option>
-        <?php foreach ($projects as $p): ?><option value="<?= (int)$p['id'] ?>" <?= (int)$v('project_id') === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?><?= in_array($p['status'], ['selesai', 'batal'], true) ? ' (' . e(project_statuses()[$p['status']]) . ')' : '' ?></option><?php endforeach; ?>
+        <?php foreach ($projects as $p): ?><option value="<?= (int)$p['id'] ?>" <?= (int)$v('project_id', $edit ? '' : $fProj) === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?><?= in_array($p['status'], ['selesai', 'batal'], true) ? ' (' . e(project_statuses()[$p['status']]) . ')' : '' ?></option><?php endforeach; ?>
       </select></label>
     <?php if ($funds): ?>
     <div class="f"><span>Sumber dana <em class="opt">· opsional</em></span>
