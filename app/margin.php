@@ -21,11 +21,11 @@ const MARGIN_K_RATES = [
     '6'    => '6% – konsultansi tanpa SBU',
 ];
 
-/** Baris biaya bawaan per jenis proyek. */
+/** Baris biaya bawaan per jenis proyek. Nominal berfaktur sudah termasuk PPN 11% (sesuai bon). */
 function margin_default_rows(string $jenis, float $base = 100000000): array
 {
     $r = fn($pct) => round($base * $pct);
-    return match ($jenis) {
+    $rows = match ($jenis) {
         'k' => [
             ['n' => 'Material (beli dari vendor PKP)', 'a' => $r(.40), 'f' => true],
             ['n' => 'Upah tukang & subkontraktor', 'a' => $r(.25), 'f' => false],
@@ -42,6 +42,9 @@ function margin_default_rows(string $jenis, float $base = 100000000): array
             ['n' => 'Biaya lain (admin, garansi, dll.)', 'a' => $r(.01), 'f' => false],
         ],
     };
+    foreach ($rows as &$x) { if ($x['f']) $x['a'] = round($x['a'] * 1.11); }
+    unset($x);
+    return $rows;
 }
 
 /** Isian awal untuk proyek yang belum pernah dihitung. */
@@ -54,7 +57,7 @@ function margin_defaults(?array $project = null): array
     };
     $jual = (float)($project['contract_value'] ?? 0) ?: 100000000;
     $date = $project['start_date'] ?? $project['created_at'] ?? null;
-    return [
+    return margin_normalize([
         'name'     => $project['name'] ?? 'Simulasi',
         'jenis'    => $jenis,
         'jual'     => $jual,
@@ -63,13 +66,13 @@ function margin_defaults(?array $project = null): array
         'wh'       => $jenis === 'j' ? 2 : 0,
         'kRate'    => '2.65',
         'pem'      => 0,
-        'costMode' => 'ex',
+        'costMode' => 'in',
         'rows'     => margin_default_rows($jenis, $jual),
         'scheme'   => 'badan',
         'rate'     => 22,
         'target'   => 10,
         'year'     => (int)($date ? date('Y', strtotime((string)$date)) : date('Y')),
-    ];
+    ]);
 }
 
 /** Bersihkan isian dari browser agar aman disimpan & dihitung. */
@@ -87,16 +90,23 @@ function margin_normalize(array $in): array
     }
     $jenis = isset(MARGIN_JENIS[$in['jenis'] ?? '']) ? $in['jenis'] : 'b';
     $year = (int)($in['year'] ?? date('Y'));
+    $ppn = (int)($in['ppn'] ?? 11) === 12 ? 12 : 11;
+    // Nominal biaya berfaktur selalu "sesuai bon" (sudah termasuk PPN).
+    // Data lama yang diisi "belum termasuk PPN" dinaikkan ke nilai termasuk PPN; hasil hitung tetap sama.
+    if (($in['costMode'] ?? 'in') !== 'in') {
+        foreach ($rows as &$r) { if ($r['f']) $r['a'] = round($r['a'] * (1 + $ppn / 100), 2); }
+        unset($r);
+    }
     return [
         'name'     => mb_substr(trim((string)($in['name'] ?? '')), 0, 200),
         'jenis'    => $jenis,
         'jual'     => max(0, $num($in['jual'] ?? 0)),
         'jualMode' => ($in['jualMode'] ?? '') === 'in' ? 'in' : 'ex',
-        'ppn'      => (int)($in['ppn'] ?? 11) === 12 ? 12 : 11,
+        'ppn'      => $ppn,
         'wh'       => min(100, max(0, $num($in['wh'] ?? 0))),
         'kRate'    => isset(MARGIN_K_RATES[(string)($in['kRate'] ?? '')]) ? (string)$in['kRate'] : '2.65',
         'pem'      => !empty($in['pem']) ? 1 : 0,
-        'costMode' => ($in['costMode'] ?? '') === 'in' ? 'in' : 'ex',
+        'costMode' => 'in',
         'rows'     => $rows,
         'scheme'   => ($in['scheme'] ?? '') === 'final' ? 'final' : 'badan',
         'rate'     => min(100, max(0, $num($in['rate'] ?? 22))),

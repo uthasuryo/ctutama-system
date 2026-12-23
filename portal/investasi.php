@@ -26,7 +26,7 @@ require APP_ROOT . '/views/app_header.php';
   </div>
   <?php if ($admin && $noOffer): ?>
     <form class="pagehead__act" method="get" action="<?= url('penawaran.php') ?>">
-      <select name="proyek" class="select" required aria-label="Pilih proyek">
+      <select name="proyek" class="select" data-search required aria-label="Pilih proyek">
         <option value="">Buat penawaran untuk…</option>
         <?php foreach ($noOffer as $np): ?><option value="<?= (int)$np['id'] ?>"><?= e($np['name']) ?> (<?= e(project_statuses()[$np['status']]) ?>)</option><?php endforeach; ?>
       </select>

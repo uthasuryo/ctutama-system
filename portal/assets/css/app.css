@@ -1809,3 +1809,8 @@ html.csel-lock { overflow: hidden; }
   .fview--tone { display: flex; }
   .fview--tone button { flex: 1 1 auto; justify-content: center; padding: 8px 10px; }
 }
+
+/* Rincian biaya + PPN masukan di bawah baris berfaktur */
+.cost__ppn { grid-column: 1 / -1; font-size: .76rem; color: var(--good-ink); padding: 0 4px; font-variant-numeric: tabular-nums; }
+.mrow__ppn { font-size: .76rem; color: var(--good-ink); padding: 0 2px; font-variant-numeric: tabular-nums; }
+.costnote { margin: -4px 0 10px; }

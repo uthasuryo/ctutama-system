@@ -48,7 +48,7 @@
   /* ---------- isi & baca formulir ---------- */
   function fill() {
     $('mpJual').value = fmtMoney(I.jual);
-    setSeg('jualMode', I.jualMode); setSeg('jenis', I.jenis); setSeg('costMode', I.costMode);
+    setSeg('jualMode', I.jualMode); setSeg('jenis', I.jenis);
     setSeg('ppn', I.ppn); setSeg('pem', I.pem ? 1 : 0); setSeg('scheme', I.scheme);
     $('mpWh').value = I.wh; $('mpRate').value = I.rate; $('mpKRate').value = I.kRate;
     $('mpTarget').value = I.target; $('mpYear').value = I.year;
@@ -58,7 +58,7 @@
     return {
       name: I.name, jenis: segVal('jenis'), jual: digits($('mpJual').value), jualMode: segVal('jualMode'),
       ppn: +segVal('ppn'), wh: num($('mpWh').value), kRate: $('mpKRate').value, pem: +segVal('pem'),
-      costMode: segVal('costMode'), scheme: segVal('scheme'), rate: num($('mpRate').value),
+      costMode: 'in', scheme: segVal('scheme'), rate: num($('mpRate').value),
       target: num($('mpTarget').value), year: parseInt($('mpYear').value, 10) || new Date().getFullYear(),
       rows: I.rows.map(r => ({ n: r.n, a: Number(r.a) || 0, f: !!r.f })),
     };
@@ -78,6 +78,7 @@
           <input class="mrow__a" data-k="a" inputmode="numeric" value="${fmtMoney(r.a)}" placeholder="0" aria-label="Nominal ${esc(r.n || 'biaya')}">
           <label class="mtoggle" title="Berfaktur pajak: PPN masukan dikreditkan"><input type="checkbox" data-k="f"${r.f ? ' checked' : ''}><i></i><span>Faktur PPN</span></label>
         </div>
+        <small class="mrow__ppn" data-ppn="${i}"${r.f ? '' : ' hidden'}></small>
         ${i === 0 ? '<span class="mrow__tag">harga pokok</span>' : ''}
       </div>`).join('') || '<p class="mp__empty">Belum ada biaya. Tambahkan minimal satu biaya.</p>';
   }
@@ -142,8 +143,17 @@
   }
 
   /* ---------- hitung ---------- */
+  function ppnHints(i) {
+    const r = (+i.ppn || 11) / 100;
+    $('mpRows').querySelectorAll('.mrow__ppn').forEach(el => {
+      const x = i.rows[+el.dataset.ppn];
+      el.hidden = !(x && x.f);
+      if (!el.hidden) { const n = x.a / (1 + r); el.textContent = 'Biaya ' + rp(n) + ' + PPN masukan ' + rp(x.a - n); }
+    });
+  }
   function calc() {
     const i = read(), c = window.ctuCalc(i), dirty = JSON.stringify(i) !== initial;
+    ppnHints(i);
     const np = $('mpNp');
     np.textContent = rp(c.np); np.classList.toggle('neg', c.np < 0);
     let meta = pc(c.npm) + ' margin';

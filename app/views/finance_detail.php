@@ -97,7 +97,7 @@ $finView = $showReal ? ($act['hasData'] ? 'cmp' : 'plan') : 'plan';
               <?php endforeach; ?>
               <div class="ftable__row ftable__tot"><span>Total</span><span class="r"><?= rupiah($fc['cost']) ?></span><span class="r muted<?= $fc['ppnIn'] > 0 ? '' : ' is-none' ?>"><?= rupiah($fc['ppnIn']) ?></span></div>
             </div>
-            <p class="fnote"><?php if ($kind === 'real'): ?>Dari bon di tab Biaya, dikelompokkan per kategori. PPN masukan sesuai angka faktur tiap bon; bon tanpa faktur dihitung penuh sebagai biaya.<?php else: ?><?= $fi['costMode'] === 'in' ? 'Nominal berfaktur diisi sudah termasuk PPN; nilai di atas sudah dipisahkan dari PPN.' : 'Nominal berfaktur diisi belum termasuk PPN.' ?> Biaya tanpa faktur dihitung penuh sebagai biaya.<?php endif; ?></p>
+            <p class="fnote"><?php if ($kind === 'real'): ?>Dari bon di tab Biaya, dikelompokkan per kategori. PPN masukan sesuai angka faktur tiap bon; bon tanpa faktur dihitung penuh sebagai biaya.<?php else: ?>Nominal berfaktur diisi sesuai bon (termasuk PPN); nilai di atas sudah dipisahkan dari PPN. Biaya tanpa faktur dihitung penuh sebagai biaya.<?php endif; ?></p>
           </details>
         </div>
 

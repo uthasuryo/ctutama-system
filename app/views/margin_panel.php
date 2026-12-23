@@ -38,8 +38,7 @@ $seg = function (string $name, array $opts, string $label) {
         <div class="mp__sechead"><h4><span class="stepn">2</span> Biaya proyek</h4><span class="mp__sum" id="mpCostSum"></span></div>
         <div class="mp__rows" id="mpRows"></div>
         <button type="button" class="btn btn--line btn--sm btn--block" id="mpAdd"><?= icon('plus', 16) ?> Tambah biaya</button>
-        <div class="f mp__costmode"><span>Nominal biaya yang berfaktur</span><?= $seg('costMode', ['ex' => 'Belum termasuk PPN', 'in' => 'Sudah termasuk PPN'], 'Nominal biaya berfaktur') ?></div>
-        <p class="mp__hint">Nyalakan <b>Faktur PPN</b> bila vendor PKP dan faktur pajaknya sah, agar PPN masukan bisa dikreditkan. Tanpa faktur, PPN dianggap biaya. Baris pertama dihitung sebagai harga pokok.</p>
+        <p class="mp__hint">Isi nominal <b>sesuai bon</b>. Nyalakan <b>Faktur PPN</b> bila vendor PKP dan faktur pajaknya sah: PPN di dalam nominal dipisahkan otomatis dan dikreditkan. Tanpa faktur, PPN dianggap biaya. Baris pertama dihitung sebagai harga pokok.</p>
       </section>
 
       <!-- 3. Pajak -->

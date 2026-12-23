@@ -329,7 +329,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
   <label class="f"><span>Keterangan</span><input name="description" maxlength="255" value="<?= e($v('description')) ?>" placeholder="mis. Termin 1 proyek KPU, token listrik kantor…"></label>
   <div class="fgrid">
     <label class="f"><span>Proyek <em class="opt" data-proj-opt>· opsional</em></span>
-      <select name="project_id">
+      <select name="project_id" data-search>
         <option value="">— Tidak terkait proyek —</option>
         <?php foreach ($projects as $p): ?><option value="<?= (int)$p['id'] ?>" <?= (int)$v('project_id', $edit ? '' : $fProj) === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?><?= in_array($p['status'], ['selesai', 'batal'], true) ? ' (' . e(project_statuses()[$p['status']]) . ')' : '' ?></option><?php endforeach; ?>
       </select></label>
@@ -395,7 +395,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
       <label class="search"><?= icon('search', 17) ?><input type="search" name="q" value="<?= e($fQ) ?>" placeholder="Cari keterangan, nama, proyek…"></label>
       <select name="jenis" class="select" data-filter-submit aria-label="Jenis"><option value="">Masuk &amp; keluar</option><option value="in" <?= $fJenis === 'in' ? 'selected' : '' ?>>Masuk saja</option><option value="out" <?= $fJenis === 'out' ? 'selected' : '' ?>>Keluar saja</option></select>
       <select name="kat" class="select" data-filter-submit aria-label="Kategori"><option value="">Semua kategori</option><?php foreach ($allCats as $c): ?><option <?= $fKat === $c ? 'selected' : '' ?>><?= e($c) ?></option><?php endforeach; ?></select>
-      <select name="proyek" class="select" data-filter-submit aria-label="Proyek"><option value="">Semua proyek</option><?php foreach ($projects as $p): ?><option value="<?= (int)$p['id'] ?>" <?= $fProj === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?></option><?php endforeach; ?></select>
+      <select name="proyek" class="select" data-search data-filter-submit aria-label="Proyek"><option value="">Semua proyek</option><?php foreach ($projects as $p): ?><option value="<?= (int)$p['id'] ?>" <?= $fProj === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?></option><?php endforeach; ?></select>
       <?php if ($funds): ?><select name="dana" class="select" data-filter-submit aria-label="Sumber dana"><option value="">Semua sumber dana</option><?php foreach ($funds as $k => $n): ?><option value="<?= e($k) ?>" <?= $fDana === $k ? 'selected' : '' ?>><?= e($n) ?></option><?php endforeach; ?></select><?php endif; ?>
       <?php if ($filtered): ?><a class="link small" href="<?= e($qs(['jenis' => '', 'kat' => '', 'proyek' => '', 'dana' => '', 'q' => ''])) ?>">Hapus filter</a><?php endif; ?>
     </form>

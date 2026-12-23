@@ -175,8 +175,9 @@ require APP_ROOT . '/views/app_header.php';
 
     <section class="card">
       <div class="card__head"><h3><span class="stepn">2</span> Biaya proyek</h3>
-        <select id="costMode" class="select select--sm"><option value="ex">Nominal berfaktur: belum PPN</option><option value="in">Nominal berfaktur: sudah PPN</option></select>
+        <input type="hidden" id="costMode" value="in">
       </div>
+      <p class="note costnote">Isi nominal <b>sesuai bon</b>. Untuk biaya berfaktur, PPN di dalamnya dipisahkan otomatis.</p>
       <div class="costs" id="rows"></div>
       <button class="btn btn--line btn--sm btn--block" id="addRow" type="button"><?= icon('plus', 16) ?> Tambah biaya</button>
       <p class="note">Nyalakan <b>Faktur</b> bila vendor PKP dan faktur pajaknya sah, agar PPN masukan bisa dikreditkan. Tanpa faktur, PPN dianggap beban. Baris pertama dianggap harga pokok (untuk laba kotor).</p>

@@ -54,6 +54,7 @@
           '<label class="cost__f" title="Berfaktur pajak — PPN masukan dikreditkan"><input type="checkbox" data-k="f"' + (r.f ? ' checked' : '') + '><i></i><span>Faktur</span></label>' +
           '<button type="button" class="iconbtn iconbtn--danger" data-del="' + i + '" aria-label="Hapus biaya">✕</button>' +
           (i === 0 ? '<span class="cost__tag">harga pokok</span>' : '') +
+          '<small class="cost__ppn" data-ppn="' + i + '"' + (r.f ? '' : ' hidden') + '></small>' +
           '</div>';
       }).join('') || '<p class="note">Belum ada biaya.</p>';
     }
@@ -70,8 +71,19 @@
       $('rateL').textContent = $('scheme').value === 'badan' ? 'Tarif PPh Badan (%)' : 'Tarif PPh Final (%)';
     }
 
+    // Rincian "DPP + PPN" di bawah tiap biaya berfaktur
+    function ppnHints(i) {
+      var r = (+i.ppn || 11) / 100;
+      $('rows').querySelectorAll('.cost__ppn').forEach(function (el) {
+        var x = i.rows[+el.getAttribute('data-ppn')];
+        el.hidden = !(x && x.f);
+        if (!el.hidden) { var n = x.a / (1 + r); el.textContent = 'Biaya ' + rp(n) + ' + PPN masukan ' + rp(x.a - n); }
+      });
+    }
+
     function calc() {
       var i = read(), c = ctuCalc(i);
+      ppnHints(i);
       set('oNet', rp(c.np), c.np < 0); set('oNetM', pc(c.npm), c.np < 0);
       set('oS', rp(c.net)); set('oC', rp(c.cost));
       set('oGP', rp(c.gp), c.gp < 0); set('oGM', pc(c.gm), c.gp < 0);
