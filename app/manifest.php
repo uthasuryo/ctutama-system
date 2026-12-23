@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi bf4bd78.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi 6754c79.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/actuals.php' => 'a48b4ebf052bd1fc571085171af59380e5f984b0',
@@ -18,7 +18,7 @@ return [
   'app/sessions.php' => '038a5b8092f0225f26cb15167670dcfa327ebb77',
   'app/totp.php' => '1546c2dc6edbef135f7a830412711c7fddfa8dbb',
   'app/upload.php' => 'ce516c0bd5be9ec9903ff4f639f6210e818376de',
-  'app/version.php' => '1caae5557ad53f8a3c15ef1b8cb98aac4af294cc',
+  'app/version.php' => '530b99ed533666652f47192f321aa3722991c08e',
   'app/views/app_footer.php' => 'f4ed6010abf2eb8d10d2f1850ab18f6db888c4e9',
   'app/views/app_header.php' => 'e3ec24c7ccda5bc9eac61c604baf66aa6f89fae6',
   'app/views/finance_compare.php' => '585bd82b5ec17851e50aed00cb20dfbafded1fe6',
@@ -35,7 +35,7 @@ return [
   'portal/_boot.php' => 'acf633864107a2d0d48a9d841482456884fad9e9',
   'portal/aktivitas.php' => '17dd2c92b54a4be33d0dc3ab0eed9ecca86642ba',
   'portal/akun.php' => 'd200644a819017856a756ebfd9018c88a48ede33',
-  'portal/assets/css/app.css' => '1787550e4ac0c6c38452b1f7e37fc6ee9034c077',
+  'portal/assets/css/app.css' => '9436ce841364341a5b6215a40a9098179b3ef6da',
   'portal/assets/img/apple-touch-icon.png' => 'f456d334a46d4583fa0cfe65f6f69b73c5141296',
   'portal/assets/img/favicon.png' => 'f9b57c52213efd4ea6df78dc7f4d218cd4afce5e',
   'portal/assets/img/logo-mark.svg' => 'ca2322d33e902df1619fe9e83bfb68aa16ad0682',
@@ -65,7 +65,7 @@ return [
   'portal/pengguna.php' => '5a90c8a3ac69147dfc232624e4b06343333d6c9a',
   'portal/penyimpanan.php' => '4a26e31c301a5202ef2ee99423af00c24663f4f7',
   'portal/pesan.php' => '27456927dcaeaf2e4cb6167a8c5760f062b1029a',
-  'portal/proyek-detail.php' => '104eb4ba4e72f7ec96a091350929968c9d1fb79b',
+  'portal/proyek-detail.php' => 'db12aceb4697f073e2a1192a50a8e0bf112a06de',
   'portal/proyek-form.php' => 'd4ac20db1c5404190f67ab2429c68527dc85c9a3',
   'portal/proyek.php' => '4e5fe8870e1efab2767fc6f8195f58428ccef369',
   'portal/robots.txt' => '63657cbb7d7086c56b0cd4e5c6999bb683664868',

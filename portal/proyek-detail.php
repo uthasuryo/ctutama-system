@@ -651,15 +651,15 @@ if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_
 
     <?php if (!$hist): ?>
     <section class="card mcard" id="margin" data-live="margin">
-      <div class="card__head"><h3><?= icon('calc', 18) ?> Margin &amp; net profit</h3>
+      <div class="card__head"><h3><?= icon('calc', 18) ?> Rencana margin <span class="plantag" title="Dari Rencana Margin (kalkulator), bukan dari bon">Rencana</span></h3>
         <?php if ($calc): ?><span class="mpill <?= $calc['net_profit'] < 0 ? 'mpill--neg' : '' ?>"><?= $calc['net_margin'] !== null ? number_format((float)$calc['net_margin'], 1, ',', '.') . '%' : '–' ?></span><?php endif; ?>
       </div>
       <?php if ($calc): ?>
-        <small class="muted">Net profit (setelah PPh)</small>
+        <small class="muted">Perkiraan net profit (setelah PPh)</small>
         <div class="mcard__big <?= $calc['net_profit'] < 0 ? 'neg' : '' ?>"><?= rupiah($calc['net_profit']) ?></div>
         <div class="mcard__grid">
           <div><small>Penjualan (DPP)</small><b><?= rupiah($calc['net_sales']) ?></b></div>
-          <div><small>Total biaya</small><b><?= rupiah($calc['total_cost']) ?></b></div>
+          <div><small>Rencana biaya</small><b><?= rupiah($calc['total_cost']) ?></b></div>
           <div><small>Laba sblm pajak</small><b class="<?= $calc['ebt'] < 0 ? 'neg' : '' ?>"><?= rupiah($calc['ebt']) ?></b></div>
           <div><small><?= $calc['is_final'] ? 'PPh final' : 'PPh' ?></small><b><?= rupiah($calc['pph']) ?></b></div>
         </div>
@@ -676,9 +676,9 @@ if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_
 
     <?php if ($admin || $p['costs_visible_to_investor']): ?>
       <section class="card" id="biaya">
-        <div class="card__head"><h3><?= icon('file', 18) ?> Biaya proyek</h3><?php if ($admin): ?><a class="link" href="<?= url($self('biaya')) ?>">Rincian →</a><?php endif; ?></div>
+        <div class="card__head"><h3><?= icon('file', 18) ?> Biaya proyek <span class="plantag plantag--real">Real</span></h3><?php if ($admin): ?><a class="link" href="<?= url($self('biaya')) ?>">Rincian →</a><?php endif; ?></div>
         <div class="mcard__big"><?= rupiah($xt['total']) ?></div>
-        <p class="muted small"><?= $admin ? $xt['count'] . ' transaksi tercatat' : 'Total biaya yang sudah dikeluarkan untuk proyek ini' ?></p>
+        <p class="muted small">Total uang keluar (termasuk PPN)<?= $admin ? ' · ' . $xt['count'] . ' transaksi tercatat' : ' untuk proyek ini' ?></p>
         <?php if ($admin): ?>
           <form method="post" class="costvis">
             <?= csrf_field() ?><?= $hidden(['action' => 'toggle_costs', 'project_id' => $id, 'return_tab' => $tab]) ?>

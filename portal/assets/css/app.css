@@ -1788,3 +1788,7 @@ html.csel-lock { overflow: hidden; }
 /* ===== Unggahan tahan sinyal lemah ===== */
 .upq__act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .upq.is-error .upq__act .btn--primary { background: var(--navy); }
+
+/* Penanda Rencana / Real di kartu samping proyek */
+.plantag { display: inline-block; vertical-align: middle; margin-left: 4px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: #EEEBE6; color: var(--muted); border: 1px dashed #CFC8BD; }
+.plantag--real { background: var(--good-bg); color: var(--good-ink); border-style: solid; border-color: transparent; }
