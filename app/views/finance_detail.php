@@ -169,10 +169,10 @@ $finView = $showReal ? ($act['hasData'] ? 'cmp' : 'plan') : 'plan';
     ? '<p class="fbadge fbadge--plan">' . icon('calc', 14) . ' Rencana · dari Rencana Margin</p>'
     : '<p class="fbadge fbadge--real">' . icon('check', 14) . ' Real · dari bon di tab Biaya &amp; Buku Kas</p>'; ?>
       <?php if ($showReal): ?>
-      <div class="fview" role="tablist" aria-label="Tampilan rincian">
-        <button type="button" role="tab" data-fin-view="cmp" aria-selected="<?= $finView === 'cmp' ? 'true' : 'false' ?>">Perbandingan</button>
-        <button type="button" role="tab" data-fin-view="plan" aria-selected="<?= $finView === 'plan' ? 'true' : 'false' ?>">Rencana</button>
-        <button type="button" role="tab" data-fin-view="real" aria-selected="<?= $finView === 'real' ? 'true' : 'false' ?>">Real</button>
+      <div class="fview fview--tone" role="tablist" aria-label="Tampilan rincian">
+        <button type="button" role="tab" class="fview__cmp" data-fin-view="cmp" aria-selected="<?= $finView === 'cmp' ? 'true' : 'false' ?>"><?= icon('chart', 16) ?> Perbandingan</button>
+        <button type="button" role="tab" class="fview__plan" data-fin-view="plan" aria-selected="<?= $finView === 'plan' ? 'true' : 'false' ?>"><?= icon('calc', 16) ?> Rencana</button>
+        <button type="button" role="tab" class="fview__real" data-fin-view="real" aria-selected="<?= $finView === 'real' ? 'true' : 'false' ?>"><?= icon('receipt', 16) ?> Real</button>
       </div>
       <div data-fin-panel="cmp" <?= $finView === 'cmp' ? '' : 'hidden' ?>><?php require APP_ROOT . '/views/finance_compare.php'; ?></div>
       <?php endif; ?>

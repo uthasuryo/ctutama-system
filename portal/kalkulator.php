@@ -289,9 +289,9 @@ require APP_ROOT . '/views/app_header.php';
       <option value="?tahun=<?= max($years) + 1 ?>">Tahun pajak <?= max($years) + 1 ?></option>
     </select>
   </label>
-  <div class="fview fview--inline" role="tablist" aria-label="Basis perhitungan">
-    <button type="button" role="tab" data-basis="plan" aria-selected="true">Dari rencana</button>
-    <button type="button" role="tab" data-basis="real" aria-selected="false" <?= $realCount ? '' : 'disabled title="Belum ada proyek dengan bon"' ?>>Dari biaya real</button>
+  <div class="fview fview--inline fview--tone" role="tablist" aria-label="Basis perhitungan">
+    <button type="button" role="tab" class="fview__plan" data-basis="plan" aria-selected="true"><?= icon('calc', 16) ?> Dari rencana</button>
+    <button type="button" role="tab" class="fview__real" data-basis="real" aria-selected="false" <?= $realCount ? '' : 'disabled title="Belum ada proyek dengan bon"' ?>><?= icon('receipt', 16) ?> Dari biaya real</button>
   </div>
 </div>
 <div class="alert alert--info"><?= icon('info', 18) ?> <span><b>Perkiraan</b>, bukan hitungan SPT. <span data-basis-note="plan">Dihitung dari rencana margin tiap proyek.</span><span data-basis-note="real" hidden>Laba proyek memakai biaya dari bon yang sudah dicatat<?= $realCount < count($annualRows) ? '; ' . (count($annualRows) - $realCount) . ' proyek belum punya bon sehingga tetap memakai rencana' : '' ?>.</span> Halaman SPT Tahunan lengkap menyusul.</span></div>

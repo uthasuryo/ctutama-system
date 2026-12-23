@@ -1792,3 +1792,20 @@ html.csel-lock { overflow: hidden; }
 /* Penanda Rencana / Real di kartu samping proyek */
 .plantag { display: inline-block; vertical-align: middle; margin-left: 4px; font-size: .68rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: #EEEBE6; color: var(--muted); border: 1px dashed #CFC8BD; }
 .plantag--real { background: var(--good-bg); color: var(--good-ink); border-style: solid; border-color: transparent; }
+
+/* Toggle Perbandingan / Rencana / Real: warna sesuai arti (sama dengan tanda RENCANA / REAL) */
+.fview--tone { background: none; padding: 0; gap: 8px; flex-wrap: wrap; border-radius: 0; }
+.fview--tone button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1.5px solid currentColor; background: #fff; box-shadow: none; font-size: .86rem; }
+.fview--tone button .ic { flex: none; }
+.fview--tone .fview__cmp { color: var(--navy); }
+.fview--tone .fview__plan { color: #5E574D; border-style: dashed; border-color: #8A8277; }
+.fview--tone .fview__real { color: var(--good); }
+.fview--tone button:hover:not(:disabled):not([aria-selected="true"]) { background: #F6F3EF; }
+.fview--tone button[aria-selected="true"] { color: #fff; box-shadow: none; border-style: solid; }
+.fview--tone .fview__cmp[aria-selected="true"] { background: var(--navy); border-color: var(--navy); }
+.fview--tone .fview__plan[aria-selected="true"] { background: #5E574D; border-color: #5E574D; }
+.fview--tone .fview__real[aria-selected="true"] { background: var(--good); border-color: var(--good); }
+@media (max-width: 960px) {
+  .fview--tone { display: flex; }
+  .fview--tone button { flex: 1 1 auto; justify-content: center; padding: 8px 10px; }
+}
