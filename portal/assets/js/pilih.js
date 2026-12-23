@@ -246,10 +246,24 @@
     btn.classList.add('is-open');
     const onDoc = e => { if (!pop.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); };
     const onScroll = e => { if (!pop.contains(e.target)) (mobile() ? null : close()); };
+    // HP: keyboard yang muncul mengubah tinggi layar. Jangan tutup; naikkan lembar di atas keyboard.
+    const vv = window.visualViewport;
+    const fitSheet = () => {
+      if (!pop.classList.contains('csel-pop--sheet') || !vv) return;
+      const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      pop.style.bottom = kb + 'px';
+      pop.style.maxHeight = Math.round(vv.height * 0.85) + 'px';
+    };
+    const onResize = () => (pop.classList.contains('csel-pop--sheet') ? fitSheet() : close());
     setTimeout(() => document.addEventListener('mousedown', onDoc), 0);
     window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', close);
-    openState = { sel, btn, pop, scrim, off: () => { document.removeEventListener('mousedown', onDoc); window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', close); } };
+    window.addEventListener('resize', onResize);
+    if (vv) { vv.addEventListener('resize', fitSheet); vv.addEventListener('scroll', fitSheet); }
+    fitSheet();
+    openState = { sel, btn, pop, scrim, off: () => {
+      document.removeEventListener('mousedown', onDoc); window.removeEventListener('scroll', onScroll, true); window.removeEventListener('resize', onResize);
+      if (vv) { vv.removeEventListener('resize', fitSheet); vv.removeEventListener('scroll', fitSheet); }
+    } };
   }
 
   function close() {

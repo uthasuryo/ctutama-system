@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi e44ed23.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi 14b8759.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/actuals.php' => 'a48b4ebf052bd1fc571085171af59380e5f984b0',
@@ -18,7 +18,7 @@ return [
   'app/sessions.php' => '038a5b8092f0225f26cb15167670dcfa327ebb77',
   'app/totp.php' => '1546c2dc6edbef135f7a830412711c7fddfa8dbb',
   'app/upload.php' => '4dbee2fea3c4ff8e2f770cd71fc7b9597987f7a3',
-  'app/version.php' => 'dbe121b56ff60aadca236d6541f774afc95f62bb',
+  'app/version.php' => '7240cfa13b16b87ca3d94e14eec39a19ec86355a',
   'app/views/app_footer.php' => 'f4ed6010abf2eb8d10d2f1850ab18f6db888c4e9',
   'app/views/app_header.php' => '109a3f03b93cb0a225cb4a175174d7a884192f2d',
   'app/views/finance_compare.php' => '585bd82b5ec17851e50aed00cb20dfbafded1fe6',
@@ -44,7 +44,7 @@ return [
   'portal/assets/js/kalkulator.js' => '17c4a064b4aa84822992f5ce4906ab71dc382160',
   'portal/assets/js/margin-calc.js' => '2ef75459d11744deb6c7a66c6c65e85237f483cf',
   'portal/assets/js/margin-panel.js' => 'f1c566fa1ec5c75a6ca94c69694f730a223a21f1',
-  'portal/assets/js/pilih.js' => '138995113a15523b81ddfbb3d7e7684cc5527981',
+  'portal/assets/js/pilih.js' => 'b947c7d624b4c8d65a8b6287ecfcca8d1f3120af',
   'portal/assets/js/sandi.js' => 'c8bd664323dfa447b314f69f51991337af46bdf4',
   'portal/assets/js/tanggal.js' => '8b585ac10620f393a0e974a37fc9251064f8c988',
   'portal/assets/js/unggah.js' => '725fac42604ab6d7abbf576f2bd19ca9521aed78',
