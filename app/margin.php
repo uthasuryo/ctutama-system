@@ -187,7 +187,7 @@ function annual_normalize(array $in): array
 /** Buat tabel/kolom yang belum ada bila database dipasang dari versi lama. */
 function ensure_schema(): void
 {
-    if (!empty($_SESSION['_schema_v9'])) return;
+    if (!empty($_SESSION['_schema_v11'])) return;
     $need = ['project_calculations', 'security_events', 'media_optimized', 'project_albums', 'project_checklist', 'expenses', 'project_offers', 'project_interests'];
     $have = (int)q_val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (' . implode(',', array_fill(0, count($need), '?')) . ')', $need);
     if ($have < count($need)) {
@@ -223,6 +223,17 @@ function ensure_schema(): void
         db()->exec(substr($sql, $pos));
     }
     $_SESSION['_schema_v9'] = true;
+    // v10: sesi & perangkat
+    $pos = strpos($sql, '-- ===== Sesi & perangkat (v10) =====');
+    if ($pos !== false && !q_val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'user_sessions'")) {
+        db()->exec(substr($sql, $pos));
+    }
+    $_SESSION['_schema_v10'] = true;
+    // v11: verifikasi 2 langkah
+    if (!$col('users', 'totp_secret')) {
+        db()->exec('ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64) NULL, ADD COLUMN totp_enabled_at DATETIME NULL, ADD COLUMN totp_last_step BIGINT NULL, ADD COLUMN totp_recovery TEXT NULL');
+    }
+    $_SESSION['_schema_v11'] = true;
 }
 
 /**

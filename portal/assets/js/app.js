@@ -16,6 +16,12 @@
   window.addEventListener('pageshow', () => setSide(false));
   side?.querySelectorAll('a').forEach(a => a.addEventListener('click', () => setSide(false)));
 
+  /* QR untuk aplikasi authenticator (library lokal, sesuai CSP) */
+  if (window.qrcode) document.querySelectorAll('[data-qr]').forEach(el => {
+    const q = window.qrcode(0, 'M'); q.addData(el.dataset.qr); q.make();
+    el.innerHTML = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true });
+  });
+
   /* Menu bawah HP: sembunyi saat keyboard terbuka */
   const isText = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'range', 'file', 'button', 'submit', 'reset', 'color'].includes(el.type)) || el.isContentEditable);
   document.addEventListener('focusin', e => { if (isText(e.target)) document.documentElement.classList.add('kb-open'); });

@@ -13,6 +13,10 @@ function current_user(): ?array
             if (!$row || !$row['is_active'] || !hash_equals((string)($_SESSION['_pwv'] ?? ''), password_fingerprint($row['password_hash'])) || $idle > SESSION_IDLE_SECONDS) {
                 if ($row && $idle > SESSION_IDLE_SECONDS) flash('error', 'Sesi berakhir karena tidak aktif. Silakan masuk kembali.');
                 unset($_SESSION['uid'], $_SESSION['_pwv'], $_SESSION['_last']);
+            } elseif ($ended = usess_validate($row)) {
+                // Sesi diakhiri dari tempat lain (batas perangkat, admin, pengguna sendiri, ganti sandi)
+                flash('error', usess_reason_text($ended));
+                unset($_SESSION['uid'], $_SESSION['_pwv'], $_SESSION['_last'], $_SESSION['_st']);
             } else {
                 unset($row['password_hash']);
                 $user = $row;
@@ -107,15 +111,30 @@ function attempt_login(string $email, string $password): array
         $u['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
         q('UPDATE users SET password_hash = ? WHERE id = ?', [$u['password_hash'], $u['id']]);
     }
-    bind_session((int)$u['id'], $u['password_hash']);
-    q('UPDATE users SET last_login_at = NOW() WHERE id = ?', [$u['id']]);
-    log_activity('login', $u['email']);
+    if (!empty($u['totp_enabled_at'])) {
+        // Kata sandi benar, tetapi sesi baru dibuat setelah kode authenticator benar
+        $_SESSION['_2fa'] = ['uid' => (int)$u['id'], 'at' => time()];
+        log_activity('login_tahap1', $u['email']);
+        return [true, '2fa'];
+    }
+    login_complete($u);
     return [true, null];
+}
+
+/** Selesaikan login: ikat sesi, catat perangkat, perbarui login terakhir. */
+function login_complete(array $u): void
+{
+    bind_session((int)$u['id'], $u['password_hash']);
+    usess_record((int)$u['id'], $u['role']);
+    q('UPDATE users SET last_login_at = NOW() WHERE id = ?', [$u['id']]);
+    log_activity('login', $u['email'] . ' · ' . device_label((string)($_SERVER['HTTP_USER_AGENT'] ?? '')) . (!empty($u['totp_enabled_at']) ? ' · 2 langkah' : ''));
+    usess_gc();
 }
 
 function logout(): void
 {
     log_activity('logout');
+    if (($u = current_user()) && ($sid = usess_current_id())) usess_end((int)$u['id'], 'keluar', $sid);
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
         $p = session_get_cookie_params();

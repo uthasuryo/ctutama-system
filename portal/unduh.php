@@ -11,6 +11,8 @@ $inline = !empty($_GET['lihat']);
 $deny = function (): never {
     not_found();
 };
+// Staf keuangan hanya boleh mengunduh bukti transaksi (kas & bon)
+if ($me['role'] === 'staf' && !in_array($type, ['kas', 'bon'], true)) $deny();
 
 if ($type === 'legal') {
     $doc = q_one('SELECT * FROM legal_documents WHERE id = ?', [$id]);
@@ -30,6 +32,7 @@ if ($type === 'kas') {
     if (!can_use_cash()) $deny();
     $tx = q_one('SELECT * FROM cash_tx WHERE id = ? AND file_path IS NOT NULL', [$id]);
     if (!$tx) $deny();
+    log_activity('unduh_bukti_kas', (string)$tx['id']);
     send_file(storage_file($tx['file_path']), $tx['original_name'], $tx['mime_type'], $inline);
 }
 
@@ -37,6 +40,7 @@ if ($type === 'bon') {
     if (!can_use_cash()) $deny(); // bon & rincian biaya hanya untuk admin & staf keuangan
     $ex = q_one('SELECT * FROM expenses WHERE id = ? AND file_path IS NOT NULL', [$id]);
     if (!$ex) $deny();
+    log_activity('unduh_bon', (string)$ex['id']);
     send_file(storage_file($ex['file_path']), $ex['original_name'], $ex['mime_type'], $inline);
 }
 

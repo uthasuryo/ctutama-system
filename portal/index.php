@@ -38,6 +38,9 @@ $pageTitle = 'Dasbor';
 $active = 'dashboard';
 require APP_ROOT . '/views/app_header.php';
 ?>
+<?php if ($admin && !q_val('SELECT totp_enabled_at FROM users WHERE id = ?', [$me['id']])): ?>
+<div class="alert alert--warn secnudge"><?= icon('shield', 18) ?> <span><b>Akun admin belum memakai verifikasi 2 langkah.</b> Bila kata sandi bocor, orang lain bisa masuk dengan akses penuh. <a class="link" href="<?= url('akun.php#dualangkah') ?>">Aktifkan sekarang →</a></span></div>
+<?php endif; ?>
 <section class="hello">
   <div>
     <h2>Halo, <?= e(explode(' ', $me['name'])[0]) ?> 👋</h2>

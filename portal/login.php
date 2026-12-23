@@ -18,6 +18,7 @@ $error = null;
 if (is_post()) {
     csrf_check();
     [$ok, $error] = attempt_login((string)input('email', ''), (string)($_POST['password'] ?? ''));
+    if ($ok && $error === '2fa') redirect('login-2fa.php');
     if ($ok) {
         $to = safe_local_path($_SESSION['_intended'] ?? null);
         unset($_SESSION['_intended']);

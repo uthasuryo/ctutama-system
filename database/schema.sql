@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS users (
   phone           VARCHAR(40)  NULL,
   password_hash   VARCHAR(255) NOT NULL,
   role            ENUM('admin','investor','staf') NOT NULL DEFAULT 'investor',
+  totp_secret     VARCHAR(64)  NULL,
+  totp_enabled_at DATETIME     NULL,
+  totp_last_step  BIGINT       NULL,
+  totp_recovery   TEXT         NULL,
   is_active       TINYINT(1) NOT NULL DEFAULT 1,
   last_login_at   DATETIME NULL,
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -329,4 +333,24 @@ CREATE TABLE IF NOT EXISTS app_settings (
   k           VARCHAR(60) PRIMARY KEY,
   v           TEXT NULL,
   updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===== Sesi & perangkat (v10) =====
+-- Setiap login = satu baris. Dipakai untuk membatasi jumlah perangkat bersamaan,
+-- mengeluarkan perangkat dari jarak jauh, dan mendeteksi akun yang dipakai bersama.
+CREATE TABLE IF NOT EXISTS user_sessions (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id       INT UNSIGNED NOT NULL,
+  token_hash    CHAR(64) NOT NULL,
+  ip            VARCHAR(45) NULL,
+  last_ip       VARCHAR(45) NULL,
+  user_agent    VARCHAR(255) NULL,
+  device        VARCHAR(80) NULL,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ended_at      DATETIME NULL,
+  end_reason    VARCHAR(20) NULL,
+  UNIQUE KEY uq_sess_token (token_hash),
+  INDEX idx_sess_user (user_id, ended_at),
+  CONSTRAINT fk_sess_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

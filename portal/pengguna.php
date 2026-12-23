@@ -30,6 +30,7 @@ if (is_post()) {
                 $newHash = password_hash($pass, PASSWORD_DEFAULT);
                 q('UPDATE users SET password_hash=? WHERE id=?', [$newHash, $id]); // sesi pengguna tsb. otomatis berakhir
                 if ($id === (int)$me['id']) bind_session($id, $newHash);
+                usess_end($id, 'sandi', null, $id === (int)$me['id'] ? usess_current_id() : null);
             }
             log_activity('ubah_pengguna', $email);
             flash('success', 'Akun ' . $name . ' diperbarui.');
@@ -43,9 +44,38 @@ if (is_post()) {
 
     if ($action === 'toggle' && $id !== (int)$me['id']) {
         q('UPDATE users SET is_active = 1 - is_active WHERE id = ?', [$id]);
+        usess_end($id, 'admin');
         log_activity('status_pengguna', (string)$id);
         flash('success', 'Status akun diperbarui.');
         redirect('pengguna.php');
+    }
+
+    // Sesi & perangkat
+    if (in_array($action, ['end_session', 'end_all'], true) && $id) {
+        $u = q_one('SELECT name FROM users WHERE id = ?', [$id]);
+        $sid = (int)input('sid');
+        $keep = $id === (int)$me['id'] ? usess_current_id() : null; // jangan keluarkan diri sendiri
+        $n = $action === 'end_all' ? usess_end($id, 'admin', null, $keep) : ($sid && $sid !== $keep ? usess_end($id, 'admin', $sid) : 0);
+        log_activity('keluarkan_perangkat', ($u['name'] ?? '#' . $id) . ' · ' . $n . ' perangkat');
+        flash('success', $n ? $n . ' perangkat ' . ($u['name'] ?? '') . ' dikeluarkan.' : 'Tidak ada perangkat yang dikeluarkan.');
+        redirect('pengguna.php?sesi=' . $id . '#sesi');
+    }
+    if ($action === 'reset_2fa' && $id) {
+        $u = q_one('SELECT name FROM users WHERE id = ?', [$id]);
+        q('UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, totp_recovery = NULL WHERE id = ?', [$id]);
+        usess_end($id, 'admin', null, $id === (int)$me['id'] ? usess_current_id() : null);
+        log_activity('2fa_direset', $u['name'] ?? (string)$id);
+        flash('success', 'Verifikasi 2 langkah ' . ($u['name'] ?? '') . ' direset. Minta yang bersangkutan mengaktifkannya lagi di halaman Akun.');
+        redirect('pengguna.php?sesi=' . $id . '#sesi');
+    }
+    if ($action === 'limits') {
+        foreach (['investor', 'staf', 'admin'] as $r) {
+            $v = (int)input('limit_' . $r);
+            if ($v >= 1 && $v <= 10) setting_set('batas_perangkat_' . $r, $v);
+        }
+        log_activity('atur_batas_perangkat', 'investor ' . usess_limit('investor') . ', staf ' . usess_limit('staf') . ', admin ' . usess_limit('admin'));
+        flash('success', 'Batas perangkat disimpan. Berlaku saat login berikutnya.');
+        redirect('pengguna.php#batas');
     }
 
     if ($action === 'delete' && $id !== (int)$me['id']) {
@@ -63,6 +93,12 @@ if (is_post()) {
 $users = q_all('SELECT u.*, (SELECT COUNT(*) FROM project_investors pi WHERE pi.user_id = u.id) projects FROM users u ORDER BY u.role, u.name');
 $edit = isset($_GET['edit']) ? q_one('SELECT * FROM users WHERE id = ?', [(int)$_GET['edit']]) : null;
 $showForm = $edit || isset($_GET['baru']);
+// Perangkat aktif & tanda akun dipakai bersama
+$activeCount = array_column(q_all('SELECT user_id, COUNT(*) n FROM user_sessions WHERE ended_at IS NULL AND last_seen_at > (NOW() - INTERVAL ' . SESSION_IDLE_SECONDS . ' SECOND) GROUP BY user_id'), 'n', 'user_id');
+$signals = [];
+foreach ($users as $u) $signals[$u['id']] = user_share_signals((int)$u['id']);
+$sesUser = isset($_GET['sesi']) ? q_one('SELECT * FROM users WHERE id = ?', [(int)$_GET['sesi']]) : null;
+if ($sesUser) $showForm = false;
 $f = fn($k, $d = '') => old($k, $edit[$k] ?? $d);
 
 $pageTitle = 'Pengguna';
@@ -74,17 +110,20 @@ require APP_ROOT . '/views/app_header.php';
   <a class="btn btn--primary" href="?baru=1#form"><?= icon('plus', 18) ?> Tambah Pengguna</a>
 </div>
 
-<div class="cols <?= $showForm ? 'cols--legal' : '' ?>">
+<div class="cols <?= $showForm || $sesUser ? 'cols--legal' : '' ?>">
   <section class="card card--flush">
     <div class="tablewrap">
       <table class="table">
-        <thead><tr><th>Nama</th><th>Peran</th><th>Proyek</th><th>Login terakhir</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Nama</th><th>Peran</th><th>Proyek</th><th>Perangkat</th><th>Login terakhir</th><th>Status</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($users as $u): ?>
           <tr class="<?= $u['is_active'] ? '' : 'is-dim' ?>">
-            <td><div class="doc"><span class="avatar avatar--sm"><?= e(mb_strtoupper(mb_substr($u['name'], 0, 1))) ?></span><div><b><?= e($u['name']) ?></b><small><?= e($u['email']) ?><?= $u['phone'] ? ' · ' . e($u['phone']) : '' ?></small></div></div></td>
+            <td><div class="doc"><span class="avatar avatar--sm"><?= e(mb_strtoupper(mb_substr($u['name'], 0, 1))) ?></span><div><b><?= e($u['name']) ?><?php if ($u['totp_enabled_at']): ?> <span class="tag tag--in" title="Verifikasi 2 langkah aktif">2 langkah</span><?php elseif ($u['role'] === 'admin'): ?> <span class="tag tag--out" title="Admin tanpa verifikasi 2 langkah">tanpa 2 langkah</span><?php endif; ?></b><small><?= e($u['email']) ?><?= $u['phone'] ? ' · ' . e($u['phone']) : '' ?></small></div></div></td>
             <td><span class="tag <?= ['admin' => 'tag--dark', 'staf' => 'tag--blue'][$u['role']] ?? 'tag--olive' ?>"><?= ['admin' => 'Admin', 'staf' => 'Staf keuangan'][$u['role']] ?? 'Investor' ?></span></td>
             <td class="small"><?= $u['role'] === 'admin' ? 'Semua' : ($u['role'] === 'staf' ? '<span class="muted">Buku kas</span>' : (int)$u['projects']) ?></td>
+            <td class="small nowrap"><?php $sg = $signals[$u['id']]; ?>
+              <a class="link" href="?sesi=<?= (int)$u['id'] ?>#sesi"><?= (int)($activeCount[$u['id']] ?? 0) ?> aktif</a>
+              <?php if ($sg['suspect']): ?><br><span class="tag tag--out" title="14 hari terakhir: <?= $sg['devices'] ?> perangkat, <?= $sg['networks'] ?> jaringan, <?= $sg['overlaps'] ?>× dipakai bersamaan"><?= icon('alert', 12) ?> Dipakai banyak perangkat</span><?php endif; ?></td>
             <td class="small nowrap"><?= $u['last_login_at'] ? tgl($u['last_login_at'], true) : '<span class="muted">Belum pernah</span>' ?></td>
             <td><span class="pill <?= $u['is_active'] ? 'pill--green' : 'pill--grey' ?>"><?= $u['is_active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
             <td class="actions">
@@ -100,6 +139,38 @@ require APP_ROOT . '/views/app_header.php';
       </table>
     </div>
   </section>
+
+  <?php if ($sesUser):
+    $act = user_sessions_active((int)$sesUser['id']); $hist = user_sessions_history((int)$sesUser['id']); $sg = user_share_signals((int)$sesUser['id']);
+    $reasonTxt = ['batas' => 'dikeluarkan: batas perangkat', 'admin' => 'dikeluarkan admin', 'pengguna' => 'dikeluarkan pemilik akun', 'sandi' => 'sandi diganti', 'keluar' => 'keluar sendiri']; ?>
+  <section class="card" id="sesi">
+    <div class="card__head"><h3>Sesi &amp; perangkat · <?= e($sesUser['name']) ?></h3><a class="link" href="<?= url('pengguna.php') ?>">Tutup</a></div>
+    <div class="sesig <?= $sg['suspect'] ? 'is-warn' : '' ?>">
+      <div><b><?= $sg['devices'] ?></b><small>perangkat</small></div><div><b><?= $sg['networks'] ?></b><small>jaringan</small></div><div><b><?= $sg['overlaps'] ?>×</b><small>bersamaan</small></div>
+      <p><?= $sg['suspect'] ? icon('alert', 15) . ' Akun ini dipakai dari banyak perangkat/jaringan atau aktif bersamaan di tempat berbeda dalam 14 hari terakhir. Bisa jadi akun dibagikan ke orang lain.' : '14 hari terakhir. Tidak ada tanda akun dipakai bersama.' ?></p>
+    </div>
+    <h4 class="fsub">Sedang masuk (<?= count($act) ?> dari maks. <?= usess_limit($sesUser['role']) ?>)</h4>
+    <?php if ($act): ?><ul class="devlist">
+      <?php foreach ($act as $s): ?>
+        <li><span class="devlist__ic"><?= icon(preg_match('/Android|iPhone/', (string)$s['device']) ? 'smartphone' : 'monitor', 18) ?></span>
+          <div><b><?= e($s['device']) ?></b><small>IP <?= e($s['last_ip'] ?: $s['ip']) ?> · masuk <?= e(tgl($s['created_at'], true)) ?> · aktif <?= e(tgl($s['last_seen_at'], true)) ?></small></div>
+          <form method="post" data-confirm="Keluarkan <?= e($s['device']) ?> milik <?= e($sesUser['name']) ?>?" data-confirm-ok="Keluarkan"><?= csrf_field() ?><input type="hidden" name="action" value="end_session"><input type="hidden" name="id" value="<?= (int)$sesUser['id'] ?>"><input type="hidden" name="sid" value="<?= (int)$s['id'] ?>"><button class="btn btn--line btn--sm">Keluarkan</button></form></li>
+      <?php endforeach; ?></ul>
+      <form method="post" data-confirm="Keluarkan <?= e($sesUser['name']) ?> dari semua perangkat? Untuk mencegah dipakai lagi oleh orang lain, ganti juga kata sandinya." data-confirm-ok="Keluarkan semua"><?= csrf_field() ?><input type="hidden" name="action" value="end_all"><input type="hidden" name="id" value="<?= (int)$sesUser['id'] ?>"><button class="btn btn--danger btn--sm"><?= icon('lock', 15) ?> Keluarkan dari semua perangkat</button></form>
+    <?php else: ?><p class="muted small">Tidak ada perangkat yang sedang masuk.</p><?php endif; ?>
+    <h4 class="fsub">Riwayat masuk 30 hari</h4>
+    <?php if ($hist): ?><div class="tablewrap"><table class="table table--sm">
+      <thead><tr><th>Waktu</th><th>Perangkat</th><th>IP</th><th>Berakhir</th></tr></thead><tbody>
+      <?php foreach ($hist as $h): ?><tr><td class="nowrap"><?= e(tgl($h['created_at'], true)) ?></td><td><?= e($h['device']) ?></td><td class="nowrap"><?= e($h['ip']) ?><?= $h['last_ip'] && $h['last_ip'] !== $h['ip'] ? '<br><small class="muted">→ ' . e($h['last_ip']) . '</small>' : '' ?></td>
+        <td class="small"><?= $h['ended_at'] ? e(($reasonTxt[$h['end_reason']] ?? $h['end_reason']) . ' · ' . tgl($h['ended_at'], true)) : '<span class="tag tag--in">aktif</span>' ?></td></tr><?php endforeach; ?>
+      </tbody></table></div>
+    <?php else: ?><p class="muted small">Belum ada riwayat.</p><?php endif; ?>
+    <?php if ($sesUser['totp_enabled_at']): ?>
+      <form method="post" data-confirm="Reset verifikasi 2 langkah <?= e($sesUser['name']) ?>? Lakukan hanya bila HP-nya hilang dan kode cadangan tidak ada. Semua perangkatnya ikut dikeluarkan." data-confirm-ok="Reset"><?= csrf_field() ?><input type="hidden" name="action" value="reset_2fa"><input type="hidden" name="id" value="<?= (int)$sesUser['id'] ?>"><button class="btn btn--line btn--sm"><?= icon('shield', 15) ?> Reset verifikasi 2 langkah</button></form>
+    <?php endif; ?>
+    <p class="note"><?= icon('info', 14) ?> Untuk akun yang diduga dibagikan: keluarkan dari semua perangkat, lalu ganti kata sandinya lewat tombol ubah (ikon pensil).</p>
+  </section>
+  <?php endif; ?>
 
   <?php if ($showForm): ?>
   <section class="card" id="form">
@@ -126,4 +197,16 @@ require APP_ROOT . '/views/app_header.php';
   <?php endif; ?>
 </div>
 
+<section class="card" id="batas">
+  <h3 class="card__title">Batas perangkat bersamaan</h3>
+  <p class="muted small">Berapa perangkat yang boleh masuk bersamaan dengan satu akun. Login di perangkat baru otomatis mengeluarkan perangkat terlama, sehingga akun yang dibagikan ke orang lain akan saling mengeluarkan.</p>
+  <form method="post" class="form kset__limits"><?= csrf_field() ?><input type="hidden" name="action" value="limits">
+    <div class="fgrid fgrid--3">
+      <?php foreach (['investor' => 'Investor', 'staf' => 'Staf keuangan', 'admin' => 'Admin'] as $r => $lbl): ?>
+        <label class="f"><span><?= $lbl ?></span><select name="limit_<?= $r ?>"><?php for ($n = 1; $n <= 5; $n++): ?><option value="<?= $n ?>" <?= usess_limit($r) === $n ? 'selected' : '' ?>><?= $n ?> perangkat</option><?php endfor; ?></select></label>
+      <?php endforeach; ?>
+    </div>
+    <button class="btn btn--line btn--sm"><?= icon('check', 15) ?> Simpan batas</button>
+  </form>
+</section>
 <?php require APP_ROOT . '/views/app_footer.php'; ?>
