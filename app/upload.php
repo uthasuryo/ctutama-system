@@ -219,7 +219,7 @@ function request_files(string $field): array
             $out[] = ['name' => 'file', 'tmp_name' => '', 'error' => UPLOAD_ERR_PARTIAL, 'size' => 0];
             continue;
         }
-        @unlink($p['meta']);
+        @unlink($p['meta']); @unlink($p['meta'] . '.lock');
         register_shutdown_function(fn() => @unlink($p['done'])); // sisa yang tidak jadi disimpan ikut dibersihkan
         $out[] = ['name' => (string)$meta['name'], 'tmp_name' => $p['done'], 'error' => UPLOAD_ERR_OK, 'size' => (int)filesize($p['done']), 'chunked' => true];
     }

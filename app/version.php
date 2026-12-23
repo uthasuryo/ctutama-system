@@ -1,3 +1,3 @@
 <?php
 // Dibuat otomatis oleh build-deploy.sh — jangan diubah manual.
-return ['commit' => '14b8759', 'date' => '2026-12-23 07:15:03', 'files' => 91];
+return ['commit' => 'bf4bd78', 'date' => '2026-12-23 12:29:03', 'files' => 91];

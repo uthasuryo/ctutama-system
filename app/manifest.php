@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi 14b8759.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi bf4bd78.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/actuals.php' => 'a48b4ebf052bd1fc571085171af59380e5f984b0',
@@ -17,10 +17,10 @@ return [
   'app/security.php' => '51edb7c7a6aec89bf905add08b16004f44f5365d',
   'app/sessions.php' => '038a5b8092f0225f26cb15167670dcfa327ebb77',
   'app/totp.php' => '1546c2dc6edbef135f7a830412711c7fddfa8dbb',
-  'app/upload.php' => '4dbee2fea3c4ff8e2f770cd71fc7b9597987f7a3',
-  'app/version.php' => '7240cfa13b16b87ca3d94e14eec39a19ec86355a',
+  'app/upload.php' => 'ce516c0bd5be9ec9903ff4f639f6210e818376de',
+  'app/version.php' => '1caae5557ad53f8a3c15ef1b8cb98aac4af294cc',
   'app/views/app_footer.php' => 'f4ed6010abf2eb8d10d2f1850ab18f6db888c4e9',
-  'app/views/app_header.php' => '109a3f03b93cb0a225cb4a175174d7a884192f2d',
+  'app/views/app_header.php' => 'e3ec24c7ccda5bc9eac61c604baf66aa6f89fae6',
   'app/views/finance_compare.php' => '585bd82b5ec17851e50aed00cb20dfbafded1fe6',
   'app/views/finance_detail.php' => '5b10282a09d7c37c6c5c03cfc776ff83dd421143',
   'app/views/margin_panel.php' => 'b55e11cd838fb99b632f508234cb8da4345a7459',
@@ -35,7 +35,7 @@ return [
   'portal/_boot.php' => 'acf633864107a2d0d48a9d841482456884fad9e9',
   'portal/aktivitas.php' => '17dd2c92b54a4be33d0dc3ab0eed9ecca86642ba',
   'portal/akun.php' => 'd200644a819017856a756ebfd9018c88a48ede33',
-  'portal/assets/css/app.css' => 'd7548d2a348fefcdf249fa2e65942480ff561c91',
+  'portal/assets/css/app.css' => '1787550e4ac0c6c38452b1f7e37fc6ee9034c077',
   'portal/assets/img/apple-touch-icon.png' => 'f456d334a46d4583fa0cfe65f6f69b73c5141296',
   'portal/assets/img/favicon.png' => 'f9b57c52213efd4ea6df78dc7f4d218cd4afce5e',
   'portal/assets/img/logo-mark.svg' => 'ca2322d33e902df1619fe9e83bfb68aa16ad0682',
@@ -47,7 +47,7 @@ return [
   'portal/assets/js/pilih.js' => 'b947c7d624b4c8d65a8b6287ecfcca8d1f3120af',
   'portal/assets/js/sandi.js' => 'c8bd664323dfa447b314f69f51991337af46bdf4',
   'portal/assets/js/tanggal.js' => '8b585ac10620f393a0e974a37fc9251064f8c988',
-  'portal/assets/js/unggah.js' => '725fac42604ab6d7abbf576f2bd19ca9521aed78',
+  'portal/assets/js/unggah.js' => '961ced10f2301cc1c47497705e01ac5acd5d1bcd',
   'portal/assets/js/vendor/qrcode.js' => '4c79be1679603ef9691b98a90617aa1e534e93ef',
   'portal/index.php' => 'e2cf0f7d2a86b0be08bc577834858f7c8a6d92d1',
   'portal/investasi-detail.php' => '4ce57d0f3cd78ba05f3621956ab92a9162ae7bbd',
@@ -72,7 +72,7 @@ return [
   'portal/setup.php' => 'c7a32fdd1aaee9a74ef94e5e84385efc753106c7',
   'portal/sistem.php' => '6639c3e3dfee6c2470bcc8e3c979c137c520a7aa',
   'portal/unduh.php' => '476cfce00decf880ba9b892767c7a3cd8a5b1280',
-  'portal/upload-chunk.php' => 'e36ab2f46f9224e1a89e52147d63e672029169ce',
+  'portal/upload-chunk.php' => '8f5eb033edb72eb75b75634dc9c60de9b63f980f',
   'public_html/.htaccess' => '7fd4b66bdf33c1f94db3ba75edd9a8e14045e424',
   'public_html/404.php' => '26865b3b2c2839c4f8b19c938225c40cc91113a4',
   'public_html/_boot.php' => '5ed4e47f8ca56ac1d18265aabcae7fcddfa56d2e',

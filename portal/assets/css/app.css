@@ -1784,3 +1784,7 @@ html.csel-lock { overflow: hidden; }
 .tfmore form { margin-top: 10px; }
 .secnudge { margin-bottom: 16px; }
 @media print { .tfcodes { border: 0; } }
+
+/* ===== Unggahan tahan sinyal lemah ===== */
+.upq__act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.upq.is-error .upq__act .btn--primary { background: var(--navy); }
