@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi c36056a.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi 068c2fb.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/actuals.php' => 'a48b4ebf052bd1fc571085171af59380e5f984b0',
@@ -19,7 +19,7 @@ return [
   'app/sessions.php' => '038a5b8092f0225f26cb15167670dcfa327ebb77',
   'app/totp.php' => '1546c2dc6edbef135f7a830412711c7fddfa8dbb',
   'app/upload.php' => 'ce516c0bd5be9ec9903ff4f639f6210e818376de',
-  'app/version.php' => 'f2ea23d2a35d1fa496650d2c4bd4a85f1b3d6222',
+  'app/version.php' => '406d16d89fe595370571c5369260fad4b970d0f1',
   'app/views/app_footer.php' => '3ba038d1b5dda589afa97fc0789e585bb9ad6ffe',
   'app/views/app_header.php' => 'b5b6bba21334b759bd846221fd7bece5eaae4313',
   'app/views/finance_compare.php' => '585bd82b5ec17851e50aed00cb20dfbafded1fe6',
@@ -36,7 +36,7 @@ return [
   'portal/_boot.php' => 'acf633864107a2d0d48a9d841482456884fad9e9',
   'portal/aktivitas.php' => '17dd2c92b54a4be33d0dc3ab0eed9ecca86642ba',
   'portal/akun.php' => 'd200644a819017856a756ebfd9018c88a48ede33',
-  'portal/assets/css/app.css' => '5a4841c2cd22fa2552f1a136d656829d44962897',
+  'portal/assets/css/app.css' => 'd69aff9f14cd662f334f74ba613aa46c4ea4cb8a',
   'portal/assets/img/apple-touch-icon.png' => 'f456d334a46d4583fa0cfe65f6f69b73c5141296',
   'portal/assets/img/favicon.png' => 'f9b57c52213efd4ea6df78dc7f4d218cd4afce5e',
   'portal/assets/img/kop-footer.png' => '112c4cbd032003847ff8e7d0679c850fa1f92b44',
@@ -62,7 +62,7 @@ return [
   'portal/investasi.php' => '9c61bcb033087981b5c6198720ef127f5380e608',
   'portal/invoice-form.php' => '1bcb7eddfcd0dda3d9df2b5b1b696adf854cd9ba',
   'portal/invoice-lihat.php' => 'bffdc63a10ce10bf4982049b6ba098e48d1f6ea1',
-  'portal/invoice.php' => '9f0a593db332988c1a824ec5cf9c72519cea2555',
+  'portal/invoice.php' => '12af81fe5a247cc6db5b081ecbf4944e9cfb4dcc',
   'portal/kalkulator.php' => '09f1dcad61fee1c0c0de729e10d84b77270554d4',
   'portal/keuangan.php' => 'fc5e5a231f64f53dbda3fb4428d83b1675bae3b4',
   'portal/legal.php' => '438a1e276a81b5305c9405741f0a7ccf5da84bd3',

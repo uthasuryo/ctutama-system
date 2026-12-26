@@ -10,7 +10,15 @@ if ($admin) $tabs['atur'] = 'Pengaturan';
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'keluar';
 $year = (int)($_GET['tahun'] ?? date('Y'));
 if ($year < 2020 || $year > 2100) $year = (int)date('Y');
-$base = 'invoice.php?tab=' . $tab . '&tahun=' . $year;
+$pf = (string)($_GET['proyek'] ?? '');
+$pf = $pf === '0' ? '0' : ((int)$pf > 0 ? (string)(int)$pf : '');
+$base = 'invoice.php?tab=' . $tab . '&tahun=' . $year . ($pf !== '' && in_array($tab, ['keluar', 'masuk'], true) ? '&proyek=' . $pf : '');
+/** Syarat SQL filter proyek untuk alias tabel $a. */
+$projWhere = function (string $a) use ($pf): array {
+    if ($pf === '') return ['', []];
+    if ($pf === '0') return [" AND $a.project_id IS NULL", []];
+    return [" AND $a.project_id = ?", [(int)$pf]];
+};
 $cfg = inv_cfg();
 $validDate = fn($d) => is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d);
 
@@ -243,12 +251,33 @@ require APP_ROOT . '/views/app_header.php';
 
 <?php if ($tab !== 'atur'): ?>
 <div class="toolbar">
-  <label class="pickproj"><?= icon('clock', 18) ?>
+  <label class="pickproj pickproj--year"><?= icon('clock', 18) ?>
     <select class="select" data-nav aria-label="Tahun">
-      <?php foreach ($years as $y): ?><option value="?tab=<?= $tab ?>&amp;tahun=<?= $y ?>" <?= $y === $year ? 'selected' : '' ?>>Tahun <?= $y ?></option><?php endforeach; ?>
+      <?php foreach ($years as $y): ?><option value="?tab=<?= $tab ?>&amp;tahun=<?= $y ?><?= $pf !== '' && in_array($tab, ['keluar', 'masuk'], true) ? '&amp;proyek=' . $pf : '' ?>" <?= $y === $year ? 'selected' : '' ?>>Tahun <?= $y ?></option><?php endforeach; ?>
     </select>
   </label>
-  <?php if ($tab === 'keluar'): ?><a class="btn btn--primary" href="<?= url('invoice-form.php') ?>"><?= icon('plus', 17) ?> Buat invoice</a><?php endif; ?>
+  <?php if ($tab === 'keluar' || $tab === 'masuk'):
+    // Proyek yang punya invoice (keluar/masuk) di tahun ini, beserta jumlahnya
+    $pOpts = $tab === 'keluar'
+        ? q_all("SELECT i.project_id id, p.name, p.status, COUNT(*) n FROM invoices_out i LEFT JOIN projects p ON p.id = i.project_id WHERE i.inv_year = ? GROUP BY i.project_id, p.name, p.status ORDER BY p.name IS NULL, p.name", [$year])
+        : q_all("SELECT i.project_id id, p.name, p.status, COUNT(*) n FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE YEAR(i.inv_date) = ? OR (i.paid_date IS NULL AND YEAR(i.inv_date) < ?) GROUP BY i.project_id, p.name, p.status ORDER BY p.name IS NULL, p.name", [$year, $year]);
+    $fq = $tab === 'keluar' && !empty($_GET['f']) && in_array($_GET['f'], ['belum', 'lunas', 'lewat'], true) ? '&amp;f=' . $_GET['f'] : '';
+    $pUrl = fn($v) => '?tab=' . $tab . '&amp;tahun=' . $year . ($v !== '' ? '&amp;proyek=' . $v : '') . $fq;
+    $total = array_sum(array_column($pOpts, 'n')); ?>
+  <label class="pickproj pickproj--wide"><?= icon('folder', 18) ?>
+    <select class="select" data-nav data-search aria-label="Saring proyek">
+      <option value="<?= $pUrl('') ?>" <?= $pf === '' ? 'selected' : '' ?> data-badge="<?= $total ?>">Semua proyek</option>
+      <?php foreach ($pOpts as $o): $v = $o['id'] === null ? '0' : (string)(int)$o['id']; ?>
+        <option value="<?= $pUrl($v) ?>" <?= $pf === $v ? 'selected' : '' ?> data-badge="<?= (int)$o['n'] ?>"><?= $o['id'] === null ? ($tab === 'keluar' ? 'Tanpa proyek' : 'Biaya kantor (tanpa proyek)') : e($o['name']) ?></option>
+      <?php endforeach; ?>
+      <?php if ($pf !== '' && !in_array($pf, array_map(fn($o) => $o['id'] === null ? '0' : (string)(int)$o['id'], $pOpts), true)): ?>
+        <option value="<?= $pUrl($pf) ?>" selected data-badge="0"><?= $pf === '0' ? 'Tanpa proyek' : e((string)q_val('SELECT name FROM projects WHERE id = ?', [(int)$pf])) ?></option>
+      <?php endif; ?>
+    </select>
+  </label>
+  <?php if ($pf !== ''): ?><a class="btn btn--ghost btn--sm" href="<?= $pUrl('') ?>"><?= icon('x', 15) ?> Hapus filter</a><?php endif; ?>
+  <?php endif; ?>
+  <?php if ($tab === 'keluar'): ?><a class="btn btn--primary" href="<?= url('invoice-form.php' . ((int)$pf > 0 ? '?proyek=' . (int)$pf : '')) ?>"><?= icon('plus', 17) ?> Buat invoice</a><?php endif; ?>
   <?php if ($tab === 'masuk'): ?><button type="button" class="btn btn--primary" data-toggle="form-invin"><?= icon('plus', 17) ?> Catat invoice masuk</button><?php endif; ?>
   <?php if ($tab === 'fmasuk' || $tab === 'fkeluar'): ?><button type="button" class="btn btn--primary" data-toggle="form-faktur"><?= icon('qr', 17) ?> Unggah faktur</button><?php endif; ?>
 </div>
@@ -258,7 +287,8 @@ require APP_ROOT . '/views/app_header.php';
 /* ======================================================= INVOICE KELUAR */
 if ($tab === 'keluar'):
     $filter = in_array($_GET['f'] ?? '', ['belum', 'lunas', 'lewat'], true) ? $_GET['f'] : '';
-    $rows = q_all('SELECT i.*, p.name project_name FROM invoices_out i LEFT JOIN projects p ON p.id = i.project_id WHERE i.inv_year = ? ORDER BY i.seq DESC', [$year]);
+    [$pw, $pp] = $projWhere('i');
+    $rows = q_all('SELECT i.*, p.name project_name FROM invoices_out i LEFT JOIN projects p ON p.id = i.project_id WHERE i.inv_year = ?' . $pw . ' ORDER BY i.seq DESC', [$year, ...$pp]);
     $paid = inv_paid_map(array_column($rows, 'id'));
     $fk = array_column(q_all("SELECT invoice_out_id, COUNT(*) n FROM tax_invoices WHERE direction = 'out' AND invoice_out_id IS NOT NULL GROUP BY invoice_out_id"), 'n', 'invoice_out_id');
     $sum = ['tagih' => 0, 'terima' => 0, 'piutang' => 0, 'lewat' => 0];
@@ -286,10 +316,10 @@ if ($tab === 'keluar'):
   <div class="kpi"><span class="kpi__ic" style="--c:#B4530A"><?= icon('alert', 20) ?></span><div><small>Lewat jatuh tempo</small><b><?= $sum['lewat'] ?></b></div></div>
 </section>
 <section class="card">
-  <div class="card__head"><h3>Invoice keluar <?= $year ?></h3></div>
+  <div class="card__head"><h3>Invoice keluar <?= $year ?><?php if ($pf !== ''): ?> <span class="muted">· <?= $pf === '0' ? 'tanpa proyek' : e((string)q_val('SELECT name FROM projects WHERE id = ?', [(int)$pf])) ?></span><?php endif; ?></h3></div>
   <nav class="chipbar" aria-label="Saring status">
     <?php foreach (['' => 'Semua', 'belum' => 'Belum lunas', 'lewat' => 'Lewat tempo', 'lunas' => 'Lunas'] as $k => $l): ?>
-      <a href="?tab=keluar&amp;tahun=<?= $year ?><?= $k ? '&amp;f=' . $k : '' ?>" class="chip<?= $filter === $k ? ' is-on' : '' ?><?= $k === 'lewat' && $fCount[$k] ? ' chip--bad' : '' ?>"<?= $filter === $k ? ' aria-current="true"' : '' ?>><?= $l ?> <b><?= $fCount[$k] ?></b></a>
+      <a href="?tab=keluar&amp;tahun=<?= $year ?><?= $pf !== '' ? '&amp;proyek=' . $pf : '' ?><?= $k ? '&amp;f=' . $k : '' ?>" class="chip<?= $filter === $k ? ' is-on' : '' ?><?= $k === 'lewat' && $fCount[$k] ? ' chip--bad' : '' ?>"<?= $filter === $k ? ' aria-current="true"' : '' ?>><?= $l ?> <b><?= $fCount[$k] ?></b></a>
     <?php endforeach; ?>
   </nav>
   <?php if (!$shown): ?>
@@ -321,7 +351,8 @@ if ($tab === 'keluar'):
 elseif ($tab === 'masuk'):
     $edit = !empty($_GET['edit']) ? q_one('SELECT * FROM invoices_in WHERE id = ?', [(int)$_GET['edit']]) : null;
     $payRow = !empty($_GET['bayar']) ? q_one('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE i.id = ?', [(int)$_GET['bayar']]) : null;
-    $rows = q_all('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE YEAR(i.inv_date) = ? OR (i.paid_date IS NULL AND YEAR(i.inv_date) < ?) ORDER BY (i.paid_date IS NULL) DESC, COALESCE(i.due_date, i.inv_date), i.id DESC', [$year, $year]);
+    [$pw, $pp] = $projWhere('i');
+    $rows = q_all('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE (YEAR(i.inv_date) = ? OR (i.paid_date IS NULL AND YEAR(i.inv_date) < ?))' . $pw . ' ORDER BY (i.paid_date IS NULL) DESC, COALESCE(i.due_date, i.inv_date), i.id DESC', [$year, $year, ...$pp]);
     $fkIn = array_column(q_all("SELECT invoice_in_id, number FROM tax_invoices WHERE direction = 'in' AND invoice_in_id IS NOT NULL"), 'number', 'invoice_in_id');
     $unpaid = array_filter($rows, fn($r) => !$r['paid_date']);
     $late = array_filter($unpaid, fn($r) => $r['due_date'] && $r['due_date'] < date('Y-m-d'));
@@ -405,7 +436,7 @@ elseif ($tab === 'masuk'):
 </form>
 
 <section class="card">
-  <div class="card__head"><h3>Invoice masuk <span class="count"><?= count($rows) ?></span></h3><small class="muted">Yang belum lunas dari tahun sebelumnya ikut tampil</small></div>
+  <div class="card__head"><h3>Invoice masuk<?php if ($pf !== ''): ?> <span class="muted">· <?= $pf === '0' ? 'biaya kantor' : e((string)q_val('SELECT name FROM projects WHERE id = ?', [(int)$pf])) ?></span><?php endif; ?> <span class="count"><?= count($rows) ?></span></h3><small class="muted">Yang belum lunas dari tahun sebelumnya ikut tampil</small></div>
   <?php if (!$rows): ?>
     <div class="empty"><?= icon('receipt', 40) ?><p>Belum ada invoice dari vendor. Catat di sini supaya tagihan yang belum dibayar dan jatuh temponya terpantau.</p></div>
   <?php else: ?>
