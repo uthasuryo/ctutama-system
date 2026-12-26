@@ -219,3 +219,33 @@ async function handle(file) {
 }
 
 if (fileInput) fileInput.addEventListener('change', () => handle(fileInput.files[0]));
+
+/* Sebelum simpan faktur masukan: PPN faktur jauh (>10%) dari perkiraan 11/111 nominal bon/invoice yang ditautkan → tanya dulu. */
+if (form && form.dataset.dir === 'in') {
+  document.addEventListener('submit', e => {
+    if (e.target !== form || form.dataset.ppnOk === '1' || !window.ctuConfirm) return;
+    const ppn = idNum(form.querySelector('[name="ppn"]').value);
+    const pick = name => { const s = form.querySelector('select[name="' + name + '"]'); const o = s && s.selectedOptions[0]; return o && o.value ? o : null; };
+    const bon = pick('expense_id'), inv = pick('invoice_in_id');
+    const o = bon || inv;
+    if (!o || !ppn) return;
+    const amt = Number(o.dataset.amount) || 0;
+    const est = Math.round(amt - amt / 1.11);
+    if (!est || Math.abs(ppn - est) / est <= 0.10) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const what = bon ? 'bon' : 'invoice';
+    const label = o.textContent.trim();
+    const pct = Math.round(Math.abs(ppn - est) / est * 100);
+    window.ctuConfirm(
+      'PPN di faktur Rp ' + fmt(ppn) + ' jauh dari perkiraan PPN ' + what + ' yang dipilih (' + label + ' → sekitar Rp ' + fmt(est) + ', selisih ' + pct + '%).\n\n' +
+      'Bisa wajar bila ' + what + ' itu juga berisi ongkir atau barang tanpa PPN. Tapi kalau ' + what + 'nya keliru, PPN ' + what + ' itu akan ikut diganti angka faktur ini.',
+      { title: 'Yakin ' + what + ' ini?', ok: 'Ya, tautkan', cancel: 'Periksa lagi', danger: false }
+    ).then(ok => {
+      if (!ok) return;
+      form.dataset.ppnOk = '1';
+      if (form.requestSubmit) form.requestSubmit(); else form.submit();
+      setTimeout(() => { delete form.dataset.ppnOk; }, 1500);
+    });
+  }, true);
+}

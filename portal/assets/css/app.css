@@ -1290,8 +1290,12 @@ html.mp-lock .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 .fsplit__leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .76rem; color: var(--muted); font-weight: 600; margin: 0 0 8px; }
 .fsplit__leg span { display: inline-flex; align-items: center; gap: 5px; }
 .fsplit__leg i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
-.ftable { display: grid; font-size: .86rem; }
-.ftable__head, .ftable__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; padding: 8px 0; border-top: 1px solid #F3F0EB; align-items: baseline; }
+.ftable { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 18px; font-size: .86rem; }
+/* Semua baris memakai kolom yang sama (subgrid) supaya angka DPP & PPN lurus */
+.ftable__head, .ftable__row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; padding: 8px 0; border-top: 1px solid #F3F0EB; align-items: baseline; }
+@supports not (grid-template-columns: subgrid) {
+  .ftable__head, .ftable__row { grid-template-columns: minmax(0, 1fr) 8.6rem 7.6rem; column-gap: 18px; }
+}
 .ftable__head { border-top: 0; font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-top: 0; }
 .ftable__head span:not(:first-child), .ftable .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ftable__row .r:not(.muted) { font-weight: 700; }
@@ -1329,8 +1333,9 @@ html.mp-lock .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .fin__body { padding: 10px; }
   .fin__col, .fin__grid { gap: 10px; }
   .fsec { padding: 0 12px; }
+  .ftable { display: block; }
   .ftable__head { display: none; }
-  .ftable__row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .ftable__row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; row-gap: 0; }
   .ftable__row > :first-child { grid-row: span 2; }
   .ftable__row .muted { grid-column: 2; font-size: .74rem; font-weight: 600; }
   .ftable__row .muted::before { content: "PPN "; }
@@ -2139,3 +2144,10 @@ html.csel-lock { overflow: hidden; }
   .pinv { grid-template-columns: 1fr; }
   .pinv__lists { grid-template-columns: 1fr; }
 }
+/* Perlu dicek */
+.ckgrp { display: flex; flex-direction: column; gap: 2px; margin: 16px 0 4px; padding: 10px 12px; border-radius: 10px; background: var(--bad-bg); }
+.ckgrp:first-of-type { margin-top: 4px; }
+.ckgrp b { font-size: .86rem; color: var(--bad-ink); }
+.ckgrp span { font-size: .78rem; color: var(--muted); }
+.xrow > .btn, .xrow > details > summary.btn { flex: none; }
+.pinv__box .pinv__bad { display: inline-flex; align-items: center; gap: 4px; color: var(--bad-ink); font-weight: 700; }

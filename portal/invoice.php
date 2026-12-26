@@ -13,7 +13,7 @@ if ($year < 2020 || $year > 2100) $year = (int)date('Y');
 $pf = (string)($_GET['proyek'] ?? '');
 $pf = $pf === '0' ? '0' : ((int)$pf > 0 ? (string)(int)$pf : '');
 $projTabs = ['keluar', 'masuk', 'fmasuk'];
-$lihat = $tab === 'fmasuk' && ($_GET['lihat'] ?? '') === 'tunggu' ? 'tunggu' : '';
+$lihat = $tab === 'fmasuk' && in_array($_GET['lihat'] ?? '', ['tunggu', 'cek'], true) ? $_GET['lihat'] : '';
 $base = 'invoice.php?tab=' . $tab . '&tahun=' . $year . ($pf !== '' && in_array($tab, $projTabs, true) ? '&proyek=' . $pf : '') . ($lihat ? '&lihat=' . $lihat : '');
 /** Syarat SQL filter proyek untuk alias tabel $a. */
 $projWhere = function (string $a) use ($pf): array {
@@ -137,6 +137,53 @@ if (is_post()) {
             if ($r['file_path']) delete_stored($r['file_path']);
             log_activity('hapus_invoice_masuk', $r['vendor'] . ' · ' . rupiah($r['amount']));
             flash('success', 'Invoice masuk dihapus' . ($r['expense_id'] ? '. Biaya yang sudah tercatat tetap ada di Buku Kas.' : '.'));
+        }
+        redirect($back);
+    }
+
+    /* ---------- Sambungkan invoice masuk (sudah lunas) ke bon yang sudah tercatat ---------- */
+    if ($action === 'link_invin') {
+        $r = q_one('SELECT * FROM invoices_in WHERE id = ?', [(int)input('id')]);
+        $e = q_one('SELECT * FROM expenses WHERE id = ?', [(int)input('expense_id')]);
+        if (!$r) redirect($back);
+        if (!$e) { flash('error', 'Pilih bonnya dulu.'); redirect($back . '&sambung=' . $r['id'] . '#form-sambung'); }
+        $used = q_one('SELECT id, vendor, number FROM invoices_in WHERE expense_id = ? AND id <> ?', [$e['id'], $r['id']]);
+        if ($used) { flash('error', 'Bon itu sudah tersambung ke ' . pair_label_inv($used) . '.'); redirect($back . '&sambung=' . $r['id'] . '#form-sambung'); }
+        q('UPDATE invoices_in SET expense_id = ? WHERE id = ?', [$e['id'], $r['id']]);
+        q("UPDATE tax_invoices SET expense_id = ? WHERE direction = 'in' AND invoice_in_id = ? AND expense_id IS NULL", [$e['id'], $r['id']]);
+        $fk = pair_faktur_ppn((int)$e['id'], (int)$r['id']);
+        if ($fk !== null) pair_apply_faktur((int)$e['id'], (int)$r['id'], $fk);
+        log_activity('sambung_invoice_bon', pair_label_inv($r) . ' → ' . pair_label_exp($e));
+        flash('success', ucfirst(pair_label_inv($r)) . ' tersambung ke ' . pair_label_exp($e) . ($fk !== null ? '. PPN bon disamakan dengan faktur (' . rupiah($fk) . ').' : '.'));
+        if ($fk === null && abs(pair_ppn_exp($e) - (float)$r['ppn_amount']) >= 1) flash('info', 'PPN invoice (' . rupiah($r['ppn_amount']) . ') dan bon (' . rupiah(pair_ppn_exp($e)) . ') berbeda. Samakan di Faktur masukan › Menunggu faktur.');
+        if (!((int)$r['project_id'] === (int)$e['project_id'])) flash('info', 'Proyek di invoice dan di bon berbeda. Cek di Faktur masukan › Perlu dicek.');
+        if (abs((float)$r['amount'] - (float)$e['amount']) >= 1) flash('info', 'Nominal invoice ' . rupiah($r['amount']) . ' dan bon ' . rupiah($e['amount']) . ' tidak sama. Pastikan bonnya benar.');
+        redirect($back);
+    }
+    if ($action === 'unlink_invin') {
+        $r = q_one('SELECT * FROM invoices_in WHERE id = ?', [(int)input('id')]);
+        if ($r && $r['expense_id']) {
+            q("UPDATE tax_invoices SET expense_id = NULL WHERE direction = 'in' AND invoice_in_id = ? AND expense_id = ?", [$r['id'], $r['expense_id']]);
+            q('UPDATE invoices_in SET expense_id = NULL WHERE id = ?', [$r['id']]);
+            log_activity('lepas_invoice_bon', pair_label_inv($r));
+            flash('success', 'Invoice dilepas dari bonnya. Bon tetap ada di Buku Kas.');
+        }
+        redirect($back);
+    }
+    /* ---------- Perlu dicek: samakan proyek invoice & bon ---------- */
+    if ($action === 'fix_project') {
+        $r = q_one('SELECT * FROM invoices_in WHERE id = ?', [(int)input('id')]);
+        $e = $r && $r['expense_id'] ? q_one('SELECT * FROM expenses WHERE id = ?', [$r['expense_id']]) : null;
+        if ($r && $e) {
+            if (input('side') === 'exp') q('UPDATE invoices_in SET project_id = ? WHERE id = ?', [$e['project_id'], $r['id']]);
+            else {
+                // Kategori bon menyesuaikan jenisnya (proyek ↔ kantor)
+                $cats = $r['project_id'] ? EXPENSE_CATS_PROJECT : EXPENSE_CATS_OPS;
+                $cat = in_array($e['category'], $cats, true) ? $e['category'] : ($r['project_id'] ? $cats[0] : 'Lain-lain');
+                q('UPDATE expenses SET project_id = ?, category = ? WHERE id = ?', [$r['project_id'], $cat, $e['id']]);
+            }
+            log_activity('samakan_proyek', pair_label_inv($r));
+            flash('success', 'Proyek invoice dan bon sudah disamakan.');
         }
         redirect($back);
     }
@@ -319,7 +366,15 @@ require APP_ROOT . '/views/app_header.php';
     if ($tab === 'fmasuk') {
         if ($lihat) {
             $pc = [];
-            foreach (awaiting_faktur('') as $a) { $k = $a['project_id'] === null ? null : (int)$a['project_id']; $pc[$k ?? 'x']['id'] = $k; $pc[$k ?? 'x']['name'] = $a['project']; $pc[$k ?? 'x']['n'] = ($pc[$k ?? 'x']['n'] ?? 0) + 1; }
+            $src = $lihat === 'tunggu' ? awaiting_faktur('') : (function () {
+                $ci = check_issues('');
+                $o = [];
+                foreach ($ci['nolink'] as $r) $o[] = ['project_id' => $r['project_id'], 'project' => $r['project_name']];
+                foreach ($ci['proj'] as $r) $o[] = ['project_id' => $r['project_id'], 'project' => $r['inv_project']];
+                foreach ($ci['orphan'] as $r) $o[] = ['project_id' => null, 'project' => null];
+                return $o;
+            })();
+            foreach ($src as $a) { $k = $a['project_id'] === null ? null : (int)$a['project_id']; $pc[$k ?? 'x']['id'] = $k; $pc[$k ?? 'x']['name'] = $a['project']; $pc[$k ?? 'x']['n'] = ($pc[$k ?? 'x']['n'] ?? 0) + 1; }
             $pOpts = array_values($pc);
             usort($pOpts, fn($a, $b) => [$a['id'] === null, (string)$a['name']] <=> [$b['id'] === null, (string)$b['name']]);
         } else {
@@ -461,6 +516,7 @@ elseif ($tab === 'kuitansi'):
 /* ======================================================= INVOICE MASUK */
 elseif ($tab === 'masuk'):
     $edit = !empty($_GET['edit']) ? q_one('SELECT * FROM invoices_in WHERE id = ?', [(int)$_GET['edit']]) : null;
+    $linkRow = !empty($_GET['sambung']) ? q_one('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE i.id = ? AND i.expense_id IS NULL', [(int)$_GET['sambung']]) : null;
     $payRow = !empty($_GET['bayar']) ? q_one('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE i.id = ?', [(int)$_GET['bayar']]) : null;
     [$pw, $pp] = $projWhere('i');
     $rows = q_all('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE (YEAR(i.inv_date) = ? OR (i.paid_date IS NULL AND YEAR(i.inv_date) < ?))' . $pw . ' ORDER BY (i.paid_date IS NULL) DESC, COALESCE(i.due_date, i.inv_date), i.id DESC', [$year, $year, ...$pp]);
@@ -529,6 +585,30 @@ elseif ($tab === 'masuk'):
 </form>
 <?php endif; ?>
 
+<?php if ($linkRow):
+    // Semua bon di sekitar tanggal invoice; proyek yang sama di atas. Tidak ada yang dipilih otomatis.
+    $lc = q_all("SELECT e.id, e.expense_date, e.vendor, e.description, e.amount, e.project_id, e.has_tax_invoice, e.ppn_amount, p.name project_name,
+            (SELECT x.vendor FROM invoices_in x WHERE x.expense_id = e.id LIMIT 1) used_by
+        FROM expenses e LEFT JOIN projects p ON p.id = e.project_id
+        WHERE e.expense_date BETWEEN DATE_SUB(?, INTERVAL 120 DAY) AND DATE_ADD(?, INTERVAL 180 DAY)
+        ORDER BY (e.project_id <=> ?) DESC, ABS(e.amount - ?) ASC, e.expense_date DESC LIMIT 200",
+        [$linkRow['inv_date'], $linkRow['inv_date'], $linkRow['project_id'], $linkRow['amount']]);
+    $tol = max(1000, (float)$linkRow['amount'] * 0.005); ?>
+<form method="post" class="form upbox upbox--card card" id="form-sambung">
+  <?= csrf_field() ?><input type="hidden" name="action" value="link_invin"><input type="hidden" name="id" value="<?= (int)$linkRow['id'] ?>"><input type="hidden" name="back" value="<?= e($base) ?>">
+  <h3 class="card__title">Sambungkan ke bon · <?= e($linkRow['vendor']) ?> <?= rupiah($linkRow['amount']) ?></h3>
+  <p class="note">Pilih bon di Buku Kas yang mencatat pembayaran invoice ini (<?= $linkRow['project_name'] ? e($linkRow['project_name']) : 'biaya kantor' ?>, <?= tgl($linkRow['inv_date']) ?>). Bon dari proyek yang sama tampil paling atas, yang nominalnya sama diberi tanda <b>nominal sama</b>. Tidak ada yang dipilih otomatis.</p>
+  <label class="f"><span>Bon yang sudah tercatat</span>
+    <select name="expense_id" required data-search>
+      <option value="">— Pilih bon —</option>
+      <?php foreach ($lc as $c): $same = abs((float)$c['amount'] - (float)$linkRow['amount']) <= $tol; ?>
+        <option value="<?= (int)$c['id'] ?>" <?= $c['used_by'] ? 'disabled' : '' ?> data-sub="<?= e(tgl($c['expense_date']) . ' · ' . ($c['project_name'] ?: 'Biaya kantor') . ($same ? ' · nominal sama' : '') . ($c['has_tax_invoice'] ? ' · PPN ' . rupiah($c['ppn_amount']) : '') . ($c['used_by'] ? ' · sudah tersambung ke invoice ' . $c['used_by'] : '')) ?>"><?= e(($c['vendor'] ?: $c['description'] ?: 'Biaya') . ' · ' . rupiah($c['amount'])) ?></option>
+      <?php endforeach; ?>
+    </select></label>
+  <div class="upbox__foot"><a class="btn btn--ghost btn--sm" href="<?= url($base) ?>">Batal</a><button class="btn btn--primary btn--sm"><?= icon('link', 16) ?> Sambungkan</button></div>
+</form>
+<?php endif; ?>
+
 <form method="post" enctype="multipart/form-data" class="form upbox upbox--card card" id="form-invin" <?= !$edit && empty($_GET['baru']) ? 'hidden' : '' ?>>
   <?= csrf_field() ?><input type="hidden" name="action" value="save_invin"><input type="hidden" name="back" value="<?= e($base) ?>">
   <?php if ($edit): ?><input type="hidden" name="id" value="<?= (int)$edit['id'] ?>"><?php endif; ?>
@@ -581,7 +661,8 @@ elseif ($tab === 'masuk'):
             <?php elseif (!empty($fkIn[$r['id']])): $f0 = $fkInDocs[(int)$r['id']][0] ?? null; $h0 = $f0 ? $fkHref($f0) : null; ?>
               <?php if ($h0): ?><a class="tag tag--blue tag--link" href="<?= e($h0) ?>" target="_blank" rel="noopener noreferrer" title="Lihat faktur <?= e($fkIn[$r['id']]) ?>"><?= icon('eye', 12) ?> Faktur</a>
               <?php else: ?><span class="tag tag--blue" title="Faktur <?= e($fkIn[$r['id']]) ?>">Faktur</span><?php endif; ?><?php elseif ((float)$r['ppn_amount'] > 0): ?><span class="tag tag--warn" title="Ada PPN tapi faktur masukannya belum diunggah">Faktur?</span><?php endif; ?>
-            <?php if ($r['expense_id']): ?><span class="tag" title="Sudah tercatat sebagai biaya">Biaya ✓</span><?php endif; ?>
+            <?php if ($r['expense_id']): ?><span class="tag" title="Sudah tercatat sebagai biaya">Biaya ✓</span>
+            <?php elseif ($r['paid_date']): ?><a class="tag tag--bad tag--link" href="<?= url($base . '&sambung=' . $r['id']) ?>#form-sambung" title="Sudah lunas tapi belum tersambung ke bon di Buku Kas">Belum tersambung ke bon</a><?php endif; ?>
           </small>
         </div>
         <details class="dd">
@@ -595,6 +676,10 @@ elseif ($tab === 'masuk'):
             <?php if (empty($fkInDocs[(int)$r['id']])): ?><a class="dd__item" href="<?= url('invoice.php?tab=fmasuk&tahun=' . $year . '&baru=1&invin=' . $r['id']) ?>#form-faktur"><?= icon('qr', 16) ?> Unggah fakturnya</a>
             <?php else: ?><a class="dd__item" href="<?= url('invoice.php?tab=fmasuk&tahun=' . substr($fkInDocs[(int)$r['id']][0]['masa'], 0, 4) . '&edit=' . $fkInDocs[(int)$r['id']][0]['id']) ?>#form-faktur"><?= icon('edit', 16) ?> Data fakturnya</a><?php endif; ?>
             <a class="dd__item" href="<?= url($base . '&edit=' . $r['id']) ?>#form-invin"><?= icon('edit', 16) ?> Ubah</a>
+            <?php if ($r['paid_date'] && !$r['expense_id']): ?><a class="dd__item" href="<?= url($base . '&sambung=' . $r['id']) ?>#form-sambung"><?= icon('link', 16) ?> Sambungkan ke bon</a><?php endif; ?>
+            <?php if ($r['expense_id']): ?>
+              <form method="post" data-confirm="Lepaskan invoice ini dari bonnya?&#10;&#10;Bon tetap ada di Buku Kas. Pakai ini bila tadi tersambung ke bon yang salah."><?= csrf_field() ?><input type="hidden" name="action" value="unlink_invin"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input type="hidden" name="back" value="<?= e($base) ?>"><button class="dd__item"><?= icon('x', 16) ?> Lepaskan dari bon</button></form>
+            <?php endif; ?>
             <?php if ($r['paid_date']): ?>
               <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="unpay_invin"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input type="hidden" name="back" value="<?= e($base) ?>"><button class="dd__item"><?= icon('undo', 16) ?> Batalkan lunas</button></form>
             <?php endif; ?>
@@ -625,6 +710,7 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
                    . ($dir === 'in' && (int)$pf > 0 ? ' AND COALESCE(e.project_id, ii.project_id) = ' . (int)$pf : '')
                    . " ORDER BY t.masa DESC, t.fdate DESC, t.id DESC", [$dir, (string)$year]);
     $await = $dir === 'in' ? awaiting_faktur($pf) : [];
+    $issues = $dir === 'in' ? check_issues($pf) : ['n' => 0];
     $pfName = $pf === '' ? '' : ($pf === '0' ? 'biaya kantor / tanpa proyek' : (string)q_val('SELECT name FROM projects WHERE id = ?', [(int)$pf]));
     $tot = ['dpp' => array_sum(array_column($rows, 'dpp')), 'ppn' => array_sum(array_column($rows, 'ppn'))];
     $v = fn($k, $d = '') => old($k, $edit[$k] ?? $d);
@@ -685,7 +771,7 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
     <label class="f"><span>Invoice masuk yang terkait</span>
       <select name="invoice_in_id" data-search>
         <option value="">— Tidak ada —</option>
-        <?php foreach ($invInOpts as $o): ?><option value="<?= (int)$o['id'] ?>" <?= (int)$v('invoice_in_id', $preInvIn) === (int)$o['id'] ? 'selected' : '' ?> data-ppn="<?= (float)$o['ppn_amount'] ?>" data-sub="<?= e(tgl($o['inv_date']) . ($o['number'] ? ' · ' . $o['number'] : '')) ?>"><?= e($o['vendor'] . ' · ' . rupiah($o['amount'])) ?></option><?php endforeach; ?>
+        <?php foreach ($invInOpts as $o): ?><option value="<?= (int)$o['id'] ?>" <?= (int)$v('invoice_in_id', $preInvIn) === (int)$o['id'] ? 'selected' : '' ?> data-ppn="<?= (float)$o['ppn_amount'] ?>" data-amount="<?= (float)$o['amount'] ?>" data-sub="<?= e(tgl($o['inv_date']) . ($o['number'] ? ' · ' . $o['number'] : '')) ?>"><?= e($o['vendor'] . ' · ' . rupiah($o['amount'])) ?></option><?php endforeach; ?>
       </select></label>
   <?php endif; ?>
   <label class="f"><span>Catatan</span><input name="note" maxlength="255" value="<?= e($v('note')) ?>" placeholder="opsional"></label>
@@ -701,11 +787,70 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
   $vUrl = fn($l) => '?tab=fmasuk&amp;tahun=' . $year . ($pf !== '' ? '&amp;proyek=' . $pf : '') . ($l ? '&amp;lihat=' . $l : ''); ?>
 <nav class="chipbar" aria-label="Tampilan faktur masukan">
   <a href="<?= $vUrl('') ?>" class="chip<?= !$lihat ? ' is-on' : '' ?>"<?= !$lihat ? ' aria-current="true"' : '' ?>>Sudah masuk <b><?= count($rows) ?></b></a>
-  <a href="<?= $vUrl('tunggu') ?>" class="chip<?= $lihat ? ' is-on' : '' ?><?= $await ? ' chip--bad' : '' ?>"<?= $lihat ? ' aria-current="true"' : '' ?>>Menunggu faktur <b><?= count($await) ?></b></a>
+  <a href="<?= $vUrl('tunggu') ?>" class="chip<?= $lihat === 'tunggu' ? ' is-on' : '' ?><?= $await ? ' chip--bad' : '' ?>"<?= $lihat === 'tunggu' ? ' aria-current="true"' : '' ?>>Menunggu faktur <b><?= count($await) ?></b></a>
+  <a href="<?= $vUrl('cek') ?>" class="chip<?= $lihat === 'cek' ? ' is-on' : '' ?><?= $issues['n'] ? ' chip--bad' : '' ?>"<?= $lihat === 'cek' ? ' aria-current="true"' : '' ?>>Perlu dicek <b><?= $issues['n'] ?></b></a>
 </nav>
 <?php endif; ?>
 
-<?php if ($lihat):
+<?php if ($lihat === 'cek'): ?>
+<section class="card">
+  <div class="card__head"><h3>Perlu dicek <span class="count"><?= $issues['n'] ?></span><?php if ($pfName): ?> <span class="muted">· <?= e($pfName) ?></span><?php endif; ?></h3></div>
+  <?php if (!$issues['n']): ?>
+    <div class="empty"><?= icon('check', 40) ?><p>Semua rapi. Tidak ada invoice yang lepas dari bonnya, faktur tanpa tautan, atau proyek yang berbeda.</p></div>
+  <?php endif; ?>
+
+  <?php if ($issues['nolink']): ?>
+  <div class="ckgrp"><b>Invoice lunas belum tersambung ke bon</b><span>Faktur yang ditautkan ke invoice ini tidak akan sampai ke bon, jadi PPN masukannya tidak masuk perhitungan proyek. Sambungkan ke bon pembayarannya.</span></div>
+  <ul class="xlist">
+    <?php foreach ($issues['nolink'] as $r): $ts = strtotime($r['inv_date']); ?>
+      <li class="xrow">
+        <span class="xrow__date"><b><?= date('j', $ts) ?></b><small><?= $bulan[(int)date('n', $ts)] ?> <?= date('y', $ts) ?></small></span>
+        <div class="xrow__main"><b><?= e($r['vendor']) ?><?= $r['number'] ? ' <span class="muted mono">' . e($r['number']) . '</span>' : '' ?></b><small><?= $r['project_name'] ? e($r['project_name']) : 'Biaya kantor' ?> · dibayar <?= tgl($r['paid_date']) ?></small></div>
+        <div class="xrow__amt"><b><?= rupiah($r['amount']) ?></b></div>
+        <a class="btn btn--line btn--sm" href="<?= url('invoice.php?tab=masuk&tahun=' . date('Y', $ts) . '&sambung=' . $r['id']) ?>#form-sambung"><?= icon('link', 15) ?> Sambungkan</a>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+
+  <?php if ($issues['proj']): ?>
+  <div class="ckgrp"><b>Proyek di invoice dan di bon berbeda</b><span>PPN dan biaya terhitung di proyek bon, sedangkan invoicenya tampil di proyek lain. Pilih mana yang benar.</span></div>
+  <ul class="xlist">
+    <?php foreach ($issues['proj'] as $r): $ts = strtotime($r['inv_date']); ?>
+      <li class="xrow">
+        <span class="xrow__date"><b><?= date('j', $ts) ?></b><small><?= $bulan[(int)date('n', $ts)] ?> <?= date('y', $ts) ?></small></span>
+        <div class="xrow__main"><b><?= e($r['vendor']) ?> · <?= rupiah($r['amount']) ?></b>
+          <small>Invoice: <b><?= $r['inv_project'] ? e($r['inv_project']) : 'Biaya kantor' ?></b> · Bon: <b><?= $r['exp_project'] ? e($r['exp_project']) : 'Biaya kantor' ?></b></small></div>
+        <details class="dd">
+          <summary class="btn btn--line btn--sm">Samakan <?= icon('chevron-down', 14) ?></summary>
+          <div class="dd__menu">
+            <?php foreach (['inv' => 'Pakai proyek invoice (' . ($r['inv_project'] ?: 'Biaya kantor') . ')', 'exp' => 'Pakai proyek bon (' . ($r['exp_project'] ?: 'Biaya kantor') . ')'] as $side => $lbl): ?>
+              <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="fix_project"><input type="hidden" name="side" value="<?= $side ?>"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input type="hidden" name="back" value="<?= e($base) ?>">
+                <button class="dd__item"><?= icon('check', 16) ?> <?= e($lbl) ?></button></form>
+            <?php endforeach; ?>
+          </div>
+        </details>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+
+  <?php if ($issues['orphan']): ?>
+  <div class="ckgrp"><b>Faktur masukan belum ditautkan</b><span>Tetap terhitung di rekap PPN, tapi tidak masuk ke proyek mana pun. Tautkan ke bon atau invoicenya.</span></div>
+  <ul class="xlist">
+    <?php foreach ($issues['orphan'] as $r): $ts = strtotime($r['fdate']); ?>
+      <li class="xrow">
+        <span class="xrow__date"><b><?= date('j', $ts) ?></b><small><?= $bulan[(int)date('n', $ts)] ?> <?= date('y', $ts) ?></small></span>
+        <div class="xrow__main"><b><?= e($r['party_name']) ?></b><small class="mono"><?= e($r['number']) ?> · masa <?= e(masa_label($r['masa'])) ?></small></div>
+        <div class="xrow__amt"><b><?= rupiah($r['ppn']) ?></b><small><span class="muted">DPP <?= rupiah($r['dpp'], true) ?></span></small></div>
+        <a class="btn btn--line btn--sm" href="<?= url('invoice.php?tab=fmasuk&tahun=' . substr($r['masa'], 0, 4) . '&edit=' . $r['id']) ?>#form-faktur"><?= icon('link', 15) ?> Tautkan</a>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+  <?php if ($pf !== '' && $pf !== '0'): ?><p class="note">Faktur yang belum ditautkan tidak punya proyek, jadi hanya tampil saat filter "Semua proyek".</p><?php endif; ?>
+</section>
+<?php elseif ($lihat === 'tunggu'):
   $awPpn = array_sum(array_column($await, 'ppn'));
   $nMis = count(array_filter($await, fn($a) => $a['mismatch'])); ?>
 <section class="card">

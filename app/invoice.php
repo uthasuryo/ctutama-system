@@ -367,6 +367,7 @@ function project_invoice_summary(int $pid): array
     $aw = awaiting_faktur((string)$pid);
     $s['await'] = count($aw);
     $s['awaitPpn'] = array_sum(array_column($aw, 'ppn'));
+    $s['check'] = check_issues((string)$pid)['n'];
     $s['invNoFk'] = (int)q_val("SELECT COUNT(*) FROM invoices_out i WHERE i.project_id = ? AND i.status <> 'batal' AND i.ppn > 0 AND NOT EXISTS (SELECT 1 FROM tax_invoices t WHERE t.direction = 'out' AND t.invoice_out_id = i.id)", [$pid]);
     return $s;
 }
@@ -396,6 +397,7 @@ function render_project_invoices(int $pid, bool $full = true): string
         <b><?= rupiah($s['ppnOut'] - $s['ppnIn']) ?></b>
         <span>Keluaran <?= rupiah($s['ppnOut'], true) ?> − masukan <?= rupiah($s['ppnIn'], true) ?></span>
         <span class="<?= $s['await'] ? 'pinv__warn' : 'pinv__ok' ?>"><?= $s['await'] ? $s['await'] . ' menunggu faktur vendor · ±' . rupiah($s['awaitPpn'], true) : 'Tidak ada faktur yang ditunggu' ?><?= $s['invNoFk'] ? ' · ' . $s['invNoFk'] . ' invoice keluar belum berfaktur' : '' ?></span>
+        <?php if ($s['check']): ?><span class="pinv__bad"><?= icon('alert', 12) ?> <?= $s['check'] ?> perlu dicek</span><?php endif; ?>
       </a>
     </div>
     <?php if ($full): ?>
@@ -430,4 +432,28 @@ function render_project_invoices(int $pid, bool $full = true): string
     </div>
     <?php endif;
     return (string)ob_get_clean();
+}
+
+/**
+ * Daftar periksa faktur masukan / invoice masuk.
+ * nolink: invoice lunas belum tersambung ke bon · orphan: faktur masukan tanpa tautan · proj: proyek invoice ≠ bon
+ */
+function check_issues(string $pf = ''): array
+{
+    $pw = ''; $pp = [];
+    if ($pf === '0') $pw = ' AND i.project_id IS NULL';
+    elseif ($pf !== '') { $pw = ' AND i.project_id = ?'; $pp = [(int)$pf]; }
+    $nolink = q_all("SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id
+                     WHERE i.paid_date IS NOT NULL AND i.expense_id IS NULL$pw ORDER BY i.inv_date DESC", $pp);
+    $orphan = $pf === '' || $pf === '0'
+        ? q_all("SELECT * FROM tax_invoices WHERE direction = 'in' AND invoice_in_id IS NULL AND expense_id IS NULL ORDER BY fdate DESC")
+        : [];
+    $pw2 = ''; $pp2 = [];
+    if ($pf === '0') { $pw2 = ' AND (i.project_id IS NULL OR e.project_id IS NULL)'; }
+    elseif ($pf !== '') { $pw2 = ' AND (i.project_id = ? OR e.project_id = ?)'; $pp2 = [(int)$pf, (int)$pf]; }
+    $proj = q_all("SELECT i.id, i.vendor, i.number, i.inv_date, i.amount, i.project_id, pi.name inv_project, e.id exp_id, e.vendor e_vendor, e.description e_desc, e.expense_date, e.amount e_amount, e.project_id e_project_id, pe.name exp_project
+                   FROM invoices_in i JOIN expenses e ON e.id = i.expense_id
+                   LEFT JOIN projects pi ON pi.id = i.project_id LEFT JOIN projects pe ON pe.id = e.project_id
+                   WHERE NOT (i.project_id <=> e.project_id)$pw2 ORDER BY i.inv_date DESC", $pp2);
+    return ['nolink' => $nolink, 'orphan' => $orphan, 'proj' => $proj, 'n' => count($nolink) + count($orphan) + count($proj)];
 }
