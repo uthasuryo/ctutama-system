@@ -80,6 +80,7 @@ if (is_post()) {
 $cfg = inv_cfg();
 $lines = q_all('SELECT * FROM invoice_out_items WHERE invoice_id = ? ORDER BY sort, id', [$inv['id']]);
 $pays = q_all('SELECT * FROM invoice_out_payments WHERE invoice_id = ? ORDER BY pay_date, id', [$inv['id']]);
+$rcByPay = array_column(q_all("SELECT payment_id, id FROM receipts WHERE invoice_out_id = ? AND payment_id IS NOT NULL AND status <> 'batal'", [$inv['id']]), 'id', 'payment_id');
 $paid = ['amount' => array_sum(array_column($pays, 'amount')), 'pph' => array_sum(array_column($pays, 'pph'))];
 $st = inv_state($inv, $paid);
 $rest = max(0, (float)$inv['total'] - $paid['amount'] - $paid['pph']);
@@ -210,6 +211,8 @@ require APP_ROOT . '/views/app_header.php';
           <?php foreach ($pays as $p): ?>
             <li>
               <div><b><?= rupiah($p['amount']) ?></b><small><?= tgl($p['pay_date']) ?><?= (float)$p['pph'] > 0 ? ' · PPh dipotong ' . rupiah($p['pph']) : '' ?><?= $p['cash_tx_id'] ? ' · di Buku Kas' : '' ?><?= $p['note'] ? ' · ' . e($p['note']) : '' ?></small></div>
+              <?php if (!empty($rcByPay[$p['id']])): ?><a class="btn btn--line btn--sm rclink" href="<?= url('kuitansi-lihat.php?id=' . $rcByPay[$p['id']]) ?>"><?= icon('receipt', 14) ?> Lihat kuitansi</a>
+              <?php else: ?><a class="btn btn--line btn--sm rclink" href="<?= url('kuitansi-form.php?bayar=' . $p['id']) ?>"><?= icon('receipt', 14) ?> Kuitansi</a><?php endif; ?>
               <form method="post" data-confirm="Hapus pembayaran <?= e(rupiah($p['amount'])) ?>?<?= $p['cash_tx_id'] ? ' Transaksinya di Buku Kas ikut dipindah ke Tempat sampah.' : '' ?>">
                 <?= csrf_field() ?><input type="hidden" name="action" value="del_pay"><input type="hidden" name="pay_id" value="<?= (int)$p['id'] ?>">
                 <button class="iconbtn" aria-label="Hapus pembayaran"><?= icon('trash', 16) ?></button>

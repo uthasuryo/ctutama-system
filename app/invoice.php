@@ -11,7 +11,23 @@ declare(strict_types=1);
    ============================================================= */
 
 /** Halaman invoice & faktur (admin + staf keuangan). */
-const INVOICE_PAGES = ['invoice.php', 'invoice-form.php', 'invoice-lihat.php'];
+const INVOICE_PAGES = ['invoice.php', 'invoice-form.php', 'invoice-lihat.php', 'kuitansi-form.php', 'kuitansi-lihat.php'];
+
+/** Nomor kuitansi berikutnya: urut per tahun, format 001/KWT/CTU/XII/2026. */
+function rc_next_number(string $date): array
+{
+    $y = (int)substr($date, 0, 4);
+    $seq = (int)q_val('SELECT COALESCE(MAX(seq),0) FROM receipts WHERE rc_year = ?', [$y]) + 1;
+    return [$seq, sprintf('%03d/KWT/CTU/%s/%d', $seq, roman_month((int)substr($date, 5, 2)), $y)];
+}
+
+/** Tanggal panjang Indonesia: 24 Desember 2026. */
+function tgl_panjang(string $d): string
+{
+    $b = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    $t = strtotime($d);
+    return (int)date('j', $t) . ' ' . $b[(int)date('n', $t)] . ' ' . date('Y', $t);
+}
 
 /** Pengaturan invoice dengan nilai bawaan. */
 function inv_cfg(): array

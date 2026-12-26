@@ -477,3 +477,33 @@ CREATE TABLE IF NOT EXISTS tax_invoices (
   CONSTRAINT fk_taxinv_exp FOREIGN KEY (expense_id) REFERENCES expenses(id) ON DELETE SET NULL,
   CONSTRAINT fk_taxinv_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===== Kuitansi (v14) =====
+-- Kuitansi penerimaan uang: dari pembayaran invoice keluar atau dibuat manual. Nomor 001/KWT/CTU/XII/2026.
+CREATE TABLE IF NOT EXISTS receipts (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  number         VARCHAR(60)  NOT NULL,
+  seq            INT UNSIGNED NOT NULL,
+  rc_year        SMALLINT UNSIGNED NOT NULL,
+  rc_date        DATE NOT NULL,
+  received_from  VARCHAR(150) NOT NULL,
+  amount         DECIMAL(18,2) NOT NULL,
+  purpose        VARCHAR(255) NOT NULL,
+  pay_method     VARCHAR(255) NULL,
+  invoice_out_id INT UNSIGNED NULL,
+  payment_id     INT UNSIGNED NULL,
+  project_id     INT UNSIGNED NULL,
+  signer_name    VARCHAR(150) NULL,
+  signer_title   VARCHAR(100) NULL,
+  status         VARCHAR(10)  NOT NULL DEFAULT 'terbit',
+  created_by     INT UNSIGNED NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_receipt_number (number),
+  INDEX idx_receipt_year (rc_year, seq),
+  INDEX idx_receipt_pay (payment_id),
+  CONSTRAINT fk_receipt_inv FOREIGN KEY (invoice_out_id) REFERENCES invoices_out(id) ON DELETE SET NULL,
+  CONSTRAINT fk_receipt_pay FOREIGN KEY (payment_id) REFERENCES invoice_out_payments(id) ON DELETE SET NULL,
+  CONSTRAINT fk_receipt_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+  CONSTRAINT fk_receipt_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

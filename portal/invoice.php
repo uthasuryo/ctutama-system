@@ -5,7 +5,7 @@ $me = require_login();
 if (!can_use_cash()) redirect('index.php');
 $admin = $me['role'] === 'admin';
 
-$tabs = ['keluar' => 'Invoice keluar', 'masuk' => 'Invoice masuk', 'fmasuk' => 'Faktur masukan', 'fkeluar' => 'Faktur keluaran', 'rekap' => 'Rekap PPN'];
+$tabs = ['keluar' => 'Invoice keluar', 'kuitansi' => 'Kuitansi', 'masuk' => 'Invoice masuk', 'fmasuk' => 'Faktur masukan', 'fkeluar' => 'Faktur keluaran', 'rekap' => 'Rekap PPN'];
 if ($admin) $tabs['atur'] = 'Pengaturan';
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'keluar';
 $year = (int)($_GET['tahun'] ?? date('Y'));
@@ -286,6 +286,7 @@ require APP_ROOT . '/views/app_header.php';
   <?php if ($pf !== ''): ?><a class="btn btn--ghost btn--sm" href="<?= $pUrl('') ?>"><?= icon('x', 15) ?> Hapus filter</a><?php endif; ?>
   <?php endif; ?>
   <?php if ($tab === 'keluar'): ?><a class="btn btn--primary" href="<?= url('invoice-form.php' . ((int)$pf > 0 ? '?proyek=' . (int)$pf : '')) ?>"><?= icon('plus', 17) ?> Buat invoice</a><?php endif; ?>
+  <?php if ($tab === 'kuitansi'): ?><a class="btn btn--primary" href="<?= url('kuitansi-form.php?baru=1') ?>"><?= icon('plus', 17) ?> Buat kuitansi manual</a><?php endif; ?>
   <?php if ($tab === 'masuk'): ?><button type="button" class="btn btn--primary" data-toggle="form-invin"><?= icon('plus', 17) ?> Catat invoice masuk</button><?php endif; ?>
   <?php if ($tab === 'fmasuk' || $tab === 'fkeluar'): ?><button type="button" class="btn btn--primary" data-toggle="form-faktur"><?= icon('qr', 17) ?> Unggah faktur</button><?php endif; ?>
 </div>
@@ -346,6 +347,42 @@ if ($tab === 'keluar'):
           <td class="num"><b><?= rupiah($r['total']) ?></b><?php if ((float)$r['ppn'] > 0): ?><br><small class="muted"><?= !empty($fk[$r['id']]) ? '✓ faktur' : 'belum ada faktur' ?></small><?php endif; ?></td>
           <td class="num"><?= $r['status'] === 'batal' ? '–' : ($r['_rest'] > 0 ? rupiah($r['_rest']) : '✓') ?></td>
           <td><span class="<?= $r['_st'][2] ?>"><?= e($r['_st'][1]) ?></span></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php endif; ?>
+</section>
+
+<?php
+/* ======================================================= KUITANSI */
+elseif ($tab === 'kuitansi'):
+    $rows = q_all('SELECT r.*, p.name project_name, i.number inv_no FROM receipts r LEFT JOIN projects p ON p.id = r.project_id LEFT JOIN invoices_out i ON i.id = r.invoice_out_id WHERE r.rc_year = ? ORDER BY r.seq DESC', [$year]);
+    $live = array_filter($rows, fn($r) => $r['status'] !== 'batal');
+?>
+<section class="kpis kpis--3">
+  <div class="kpi"><span class="kpi__ic" style="--c:#14222D"><?= icon('receipt', 20) ?></span><div><small>Kuitansi <?= $year ?></small><b><?= count($live) ?></b></div></div>
+  <div class="kpi"><span class="kpi__ic" style="--c:#1A64A8"><?= icon('download', 20) ?></span><div><small>Total diterima</small><b><?= rupiah(array_sum(array_column($live, 'amount')), true) ?></b></div></div>
+  <div class="kpi"><span class="kpi__ic" style="--c:#998675"><?= icon('file', 20) ?></span><div><small>Dari invoice</small><b><?= count(array_filter($live, fn($r) => $r['invoice_out_id'])) ?> / <?= count($live) ?></b></div></div>
+</section>
+<section class="card">
+  <div class="card__head"><h3>Kuitansi <?= $year ?> <span class="count"><?= count($rows) ?></span></h3><small class="muted">Kuitansi dari pembayaran invoice dibuat lewat tombol <b>Kuitansi</b> di halaman invoice</small></div>
+  <?php if (!$rows): ?>
+    <div class="empty"><?= icon('receipt', 40) ?><p>Belum ada kuitansi tahun <?= $year ?>. Buka invoice yang sudah dibayar lalu tekan <b>Kuitansi</b> di daftar pembayarannya, atau buat kuitansi manual untuk penerimaan tanpa invoice.</p></div>
+  <?php else: ?>
+  <div class="tablewrap">
+    <table class="table table--click invtbl rctbl">
+      <thead><tr><th>Nomor</th><th>Tanggal</th><th>Diterima dari / untuk</th><th class="num">Jumlah</th><th>Invoice</th><th>Status</th></tr></thead>
+      <tbody>
+      <?php foreach ($rows as $r): ?>
+        <tr data-href="<?= url('kuitansi-lihat.php?id=' . $r['id']) ?>" class="<?= $r['status'] === 'batal' ? 'is-dim' : '' ?>">
+          <td><a class="link" href="<?= url('kuitansi-lihat.php?id=' . $r['id']) ?>"><b><?= e($r['number']) ?></b></a></td>
+          <td><?= tgl($r['rc_date']) ?></td>
+          <td><?= e($r['received_from']) ?><br><small class="muted"><?= e($r['purpose']) ?></small></td>
+          <td class="num"><b><?= rupiah($r['amount']) ?></b></td>
+          <td><?= $r['inv_no'] ? e($r['inv_no']) : '<span class="muted">manual</span>' ?></td>
+          <td><?= $r['status'] === 'batal' ? '<span class="tag">Batal</span>' : '<span class="tag tag--good">Terbit</span>' ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>
