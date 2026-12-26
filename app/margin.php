@@ -197,7 +197,7 @@ function annual_normalize(array $in): array
 /** Buat tabel/kolom yang belum ada bila database dipasang dari versi lama. */
 function ensure_schema(): void
 {
-    if (!empty($_SESSION['_schema_v12'])) return;
+    if (!empty($_SESSION['_schema_v13'])) return;
     $need = ['project_calculations', 'security_events', 'media_optimized', 'project_albums', 'project_checklist', 'expenses', 'project_offers', 'project_interests'];
     $have = (int)q_val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (' . implode(',', array_fill(0, count($need), '?')) . ')', $need);
     if ($have < count($need)) {
@@ -250,6 +250,12 @@ function ensure_schema(): void
         db()->exec(substr($sql, $pos));
     }
     $_SESSION['_schema_v12'] = true;
+    // v13: perbaiki bon bertanda Faktur yang tersimpan dengan PPN 0 (bug toggle lama) → 11/111 dari nominal,
+    // kecuali yang PPN-nya sudah diambil dari faktur pajak tertaut
+    q("UPDATE expenses e SET e.ppn_amount = ROUND(e.amount - e.amount / 1.11)
+       WHERE e.has_tax_invoice = 1 AND e.ppn_amount = 0 AND e.amount > 0
+         AND NOT EXISTS (SELECT 1 FROM tax_invoices t WHERE t.direction = 'in' AND t.expense_id = e.id)");
+    $_SESSION['_schema_v13'] = true;
 }
 
 /**

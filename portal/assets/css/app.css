@@ -2041,3 +2041,6 @@ html.csel-lock { overflow: hidden; }
 @media (max-width: 960px) {
   .pickproj--year, .pickproj--wide { flex: 1 1 100%; }
 }
+
+.tag--link { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; cursor: pointer; }
+.tag--link:hover { filter: brightness(.95); text-decoration: underline; }

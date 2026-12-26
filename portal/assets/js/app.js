@@ -101,11 +101,21 @@
     const ppn = form.querySelector('[data-ppn]');
     const amt = form.querySelector('[data-amount]');
     const num = el => Number((el.value || '').replace(/[^\d]/g, '')) || 0;
-    let auto = !ppn.value;
-    const fill = () => { if (chk.checked && auto) { const a = num(amt); ppn.value = a ? Math.round(a - a / 1.11).toLocaleString('id-ID') : ''; } };
-    chk.addEventListener('change', () => { wrap.hidden = !chk.checked; fill(); });
+    const calc = () => { const a = num(amt); return a ? Math.round(a - a / 1.11) : 0; };
+    // Otomatis bila PPN kosong/0 atau masih sama dengan hasil hitung 11/111 (belum diubah manual)
+    let auto = num(ppn) === 0 || num(ppn) === calc();
+    const fill = () => {
+      if (!chk.checked || !auto) return;
+      const v = calc();
+      ppn.value = v ? v.toLocaleString('id-ID') : '';
+    };
+    chk.addEventListener('change', () => {
+      wrap.hidden = !chk.checked;
+      if (chk.checked && num(ppn) === 0) auto = true;
+      fill();
+    });
     amt.addEventListener('input', fill);
-    ppn.addEventListener('input', () => { auto = !ppn.value; });
+    ppn.addEventListener('input', () => { auto = num(ppn) === 0; });
   });
 
   // ---------- Halaman proyek ----------

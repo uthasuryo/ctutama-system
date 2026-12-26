@@ -291,7 +291,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
 
 <?php if ($tab === 'kas'): ?>
 
-<form method="post" enctype="multipart/form-data" class="form card kform" id="catat" data-cashform <?= $showForm ? '' : 'hidden' ?>>
+<form method="post" enctype="multipart/form-data" class="form card kform" id="catat" data-cashform data-dupcheck="cash" <?= $showForm ? '' : 'hidden' ?>>
   <?= csrf_field() ?>
   <input type="hidden" name="action" value="save">
   <?php if ($edit): ?><input type="hidden" name="ref" value="<?= e($_GET['edit']) ?>"><?php endif; ?>
@@ -344,7 +344,7 @@ $curDir = $curType === 'in' ? 'in' : 'out';
   </div>
   <div class="fakt" data-type="proyek ops">
     <label class="switch"><input type="checkbox" name="has_tax_invoice" value="1" data-faktur <?= $v('has_tax_invoice') ? 'checked' : '' ?>><i></i><span>Ada faktur pajak dari vendor PKP</span></label>
-    <label class="f fakt__ppn" <?= $v('has_tax_invoice') ? '' : 'hidden' ?>><span>PPN di faktur (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($money($v('ppn_amount'))) ?>" placeholder="otomatis 11/111 dari nominal"></label>
+    <label class="f fakt__ppn" <?= $v('has_tax_invoice') ? '' : 'hidden' ?>><span>PPN di faktur (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($v('has_tax_invoice') && (float)str_replace(['.', ','], ['', '.'], (string)$v('ppn_amount')) > 0 ? $money($v('ppn_amount')) : '') ?>" placeholder="otomatis 11/111 dari nominal"></label>
   </div>
   <label class="drop drop--sm" data-drop>
     <input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment">

@@ -31,7 +31,9 @@ function save_expense_from_post(?int $projectId, ?array $existing): array
     $date = nullable(input('expense_date')) ?? date('Y-m-d');
     $amount = parse_rupiah(input('amount'));
     $faktur = input('has_tax_invoice') ? 1 : 0;
-    $ppn = $faktur ? (parse_rupiah(input('ppn_amount')) ?? ($amount ? ppn_included($amount) : 0)) : 0;
+    $ppnIn = parse_rupiah(input('ppn_amount'));
+    // Faktur menyala tapi PPN kosong / 0 → hitung otomatis 11/111 dari nominal
+    $ppn = $faktur ? ($ppnIn !== null && $ppnIn > 0 ? min($ppnIn, $amount) : ($amount ? ppn_included($amount) : 0)) : 0;
     $data = [
         'expense_date'    => $date,
         'category'        => (string)input('category', ''),
@@ -118,7 +120,7 @@ function render_expense_form(array $o): string
     $v = fn($k, $d = '') => old($k, $e[$k] ?? $d);
     $money = fn($n) => ($n === '' || $n === null) ? '' : number_format((float)$n, 0, ',', '.');
     ob_start(); ?>
-    <form method="post" enctype="multipart/form-data" class="form upbox <?= e($o['class'] ?? '') ?>" id="<?= e($o['id']) ?>" <?= !empty($o['hidden']) ? 'hidden' : '' ?>>
+    <form method="post" enctype="multipart/form-data" class="form upbox <?= e($o['class'] ?? '') ?>" id="<?= e($o['id']) ?>" data-dupcheck="expense" <?= !empty($o['hidden']) ? 'hidden' : '' ?>>
       <?= csrf_field() ?>
       <?php foreach ($o['fields'] as $k => $val): ?><input type="hidden" name="<?= e($k) ?>" value="<?= e($val) ?>"><?php endforeach; ?>
       <?php if (!empty($o['title'])): ?><h3 class="card__title"><?= e($o['title']) ?></h3><?php endif; ?>
@@ -134,7 +136,7 @@ function render_expense_form(array $o): string
       <label class="f"><span>Keterangan</span><input name="description" maxlength="255" value="<?= e($v('description')) ?>" placeholder="<?= e($o['descHint'] ?? 'Untuk apa pengeluaran ini') ?>"></label>
       <div class="fakt">
         <label class="switch"><input type="checkbox" name="has_tax_invoice" value="1" data-faktur <?= $v('has_tax_invoice') ? 'checked' : '' ?>><i></i><span>Ada faktur pajak dari vendor PKP</span></label>
-        <label class="f fakt__ppn" <?= $v('has_tax_invoice') ? '' : 'hidden' ?>><span>PPN di faktur (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($money($v('ppn_amount'))) ?>" placeholder="otomatis 11/111 dari nominal"></label>
+        <label class="f fakt__ppn" <?= $v('has_tax_invoice') ? '' : 'hidden' ?>><span>PPN di faktur (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($v('has_tax_invoice') && (float)str_replace(['.', ','], ['', '.'], (string)$v('ppn_amount')) > 0 ? $money($v('ppn_amount')) : '') ?>" placeholder="otomatis 11/111 dari nominal"></label>
       </div>
       <label class="drop drop--sm" data-drop>
         <input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment">

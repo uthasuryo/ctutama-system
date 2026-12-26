@@ -53,6 +53,11 @@ if (is_post()) {
         [$f, $ferr] = $err ? [null, null] : store_fin_doc(request_files('file')[0] ?? null, 'invoices-in');
         if ($ferr) $err[] = 'File: ' . $ferr;
         if ($err) { flash('error', implode(' ', $err)); keep_old($_POST); redirect($back . '&' . ($ex ? 'edit=' . $ex['id'] : 'baru=1') . '#form-invin'); }
+        if ($ex && q_val("SELECT COUNT(*) FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?", [$ex['id']])) {
+            $fkPpn = (float)q_val("SELECT SUM(ppn) FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?", [$ex['id']]);
+            if (abs($fkPpn - $d['ppn_amount']) > 1) flash('info', 'PPN disamakan dengan faktur pajaknya: ' . rupiah($fkPpn) . '.');
+            $d['ppn_amount'] = min($fkPpn, $d['amount']);
+        }
         if ($ex) {
             $sql = 'UPDATE invoices_in SET ' . implode(', ', array_map(fn($k) => "$k=?", array_keys($d)));
             $par = array_values($d);
@@ -180,7 +185,10 @@ if (is_post()) {
         if ($dir === 'in') {
             sync_expense_faktur($d['expense_id']);
             if ($ex && $ex['expense_id'] && (int)$ex['expense_id'] !== (int)$d['expense_id']) sync_expense_faktur((int)$ex['expense_id']);
-            if ($d['invoice_in_id']) q('UPDATE invoices_in SET ppn_amount = ? WHERE id = ? AND ppn_amount = 0', [$d['ppn'], $d['invoice_in_id']]);
+            // PPN invoice masuk mengikuti total faktur yang menaut kepadanya
+            foreach (array_unique(array_filter([$d['invoice_in_id'], $ex['invoice_in_id'] ?? null])) as $iid) {
+                q("UPDATE invoices_in SET ppn_amount = (SELECT COALESCE(SUM(ppn),0) FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?) WHERE id = ? AND EXISTS (SELECT 1 FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?)", [$iid, $iid, $iid]);
+            }
         }
         log_activity($ex ? 'ubah_faktur' : 'tambah_faktur', ($dir === 'in' ? 'Masukan ' : 'Keluaran ') . $d['number'] . ' · PPN ' . rupiah($d['ppn']));
         flash('success', 'Faktur ' . ($dir === 'in' ? 'masukan' : 'keluaran') . ' ' . $d['number'] . ' disimpan' . ($dir === 'in' && $d['expense_id'] ? ' dan PPN bonnya disesuaikan.' : '.'));
@@ -353,7 +361,17 @@ elseif ($tab === 'masuk'):
     $payRow = !empty($_GET['bayar']) ? q_one('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE i.id = ?', [(int)$_GET['bayar']]) : null;
     [$pw, $pp] = $projWhere('i');
     $rows = q_all('SELECT i.*, p.name project_name FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE (YEAR(i.inv_date) = ? OR (i.paid_date IS NULL AND YEAR(i.inv_date) < ?))' . $pw . ' ORDER BY (i.paid_date IS NULL) DESC, COALESCE(i.due_date, i.inv_date), i.id DESC', [$year, $year, ...$pp]);
-    $fkIn = array_column(q_all("SELECT invoice_in_id, number FROM tax_invoices WHERE direction = 'in' AND invoice_in_id IS NOT NULL"), 'number', 'invoice_in_id');
+    // Faktur masukan per invoice: ditautkan langsung ke invoice, atau ke bon yang sama dengan invoice
+    $fkInDocs = $fkIn = $fkInPpn = [];
+    foreach (q_all("SELECT DISTINCT t.id, i.id inv_id, t.number, t.ppn, t.masa, t.file_path, t.doc_url, t.fdate
+                    FROM tax_invoices t JOIN invoices_in i ON (t.invoice_in_id = i.id OR (i.expense_id IS NOT NULL AND t.expense_id = i.expense_id))
+                    WHERE t.direction = 'in' ORDER BY t.fdate, t.id") as $fr) {
+        $k = (int)$fr['inv_id'];
+        $fkInDocs[$k][] = $fr;
+        $fkIn[$k] = $fkIn[$k] ?? $fr['number'];
+        $fkInPpn[$k] = ($fkInPpn[$k] ?? 0) + (float)$fr['ppn'];
+    }
+    $fkHref = fn($fr) => $fr['file_path'] ? url('unduh.php?t=faktur&id=' . $fr['id'] . '&lihat=1') : ($fr['doc_url'] ?: null);
     $unpaid = array_filter($rows, fn($r) => !$r['paid_date']);
     $late = array_filter($unpaid, fn($r) => $r['due_date'] && $r['due_date'] < date('Y-m-d'));
     $v = fn($k, $d = '') => old($k, $edit[$k] ?? $d);
@@ -454,7 +472,10 @@ elseif ($tab === 'masuk'):
           <b><?= rupiah($r['amount']) ?></b>
           <small>
             <span class="<?= $st[2] ?>"><?= $st[1] ?></span>
-            <?php if (!empty($fkIn[$r['id']])): ?><span class="tag tag--blue" title="Faktur <?= e($fkIn[$r['id']]) ?>">Faktur</span><?php elseif ((float)$r['ppn_amount'] > 0): ?><span class="tag tag--warn" title="Ada PPN tapi faktur masukannya belum diunggah">Faktur?</span><?php endif; ?>
+            <?php if (!empty($fkIn[$r['id']]) && abs((float)$fkInPpn[$r['id']] - (float)$r['ppn_amount']) > 1): ?><span class="tag tag--bad" title="PPN di invoice <?= e(rupiah($r['ppn_amount'])) ?>, di faktur <?= e(rupiah($fkInPpn[$r['id']])) ?>">⚠ PPN beda faktur</span>
+            <?php elseif (!empty($fkIn[$r['id']])): $f0 = $fkInDocs[(int)$r['id']][0] ?? null; $h0 = $f0 ? $fkHref($f0) : null; ?>
+              <?php if ($h0): ?><a class="tag tag--blue tag--link" href="<?= e($h0) ?>" target="_blank" rel="noopener noreferrer" title="Lihat faktur <?= e($fkIn[$r['id']]) ?>"><?= icon('eye', 12) ?> Faktur</a>
+              <?php else: ?><span class="tag tag--blue" title="Faktur <?= e($fkIn[$r['id']]) ?>">Faktur</span><?php endif; ?><?php elseif ((float)$r['ppn_amount'] > 0): ?><span class="tag tag--warn" title="Ada PPN tapi faktur masukannya belum diunggah">Faktur?</span><?php endif; ?>
             <?php if ($r['expense_id']): ?><span class="tag" title="Sudah tercatat sebagai biaya">Biaya ✓</span><?php endif; ?>
           </small>
         </div>
@@ -463,7 +484,11 @@ elseif ($tab === 'masuk'):
           <div class="dd__menu">
             <?php if (!$r['paid_date']): ?><a class="dd__item" href="<?= url($base . '&bayar=' . $r['id']) ?>#form-bayar"><?= icon('check', 16) ?> Tandai lunas</a><?php endif; ?>
             <?php if ($r['file_path']): ?><a class="dd__item" href="<?= url('unduh.php?t=invin&id=' . $r['id'] . '&lihat=1') ?>" target="_blank" rel="noopener"><?= icon('eye', 16) ?> Lihat file</a><?php endif; ?>
-            <a class="dd__item" href="<?= url('invoice.php?tab=fmasuk&tahun=' . $year . '&baru=1&invin=' . $r['id']) ?>#form-faktur"><?= icon('qr', 16) ?> Unggah fakturnya</a>
+            <?php foreach ($fkInDocs[(int)$r['id']] ?? [] as $fr): $h = $fkHref($fr); if (!$h) continue; ?>
+              <a class="dd__item" href="<?= e($h) ?>" target="_blank" rel="noopener noreferrer"><?= icon('qr', 16) ?> Lihat faktur <?= count($fkInDocs[(int)$r['id']]) > 1 ? '…' . e(substr($fr['number'], -6)) : '' ?><small class="muted"><?= $fr['file_path'] ? '' : ' (Coretax)' ?></small></a>
+            <?php endforeach; ?>
+            <?php if (empty($fkInDocs[(int)$r['id']])): ?><a class="dd__item" href="<?= url('invoice.php?tab=fmasuk&tahun=' . $year . '&baru=1&invin=' . $r['id']) ?>#form-faktur"><?= icon('qr', 16) ?> Unggah fakturnya</a>
+            <?php else: ?><a class="dd__item" href="<?= url('invoice.php?tab=fmasuk&tahun=' . substr($fkInDocs[(int)$r['id']][0]['masa'], 0, 4) . '&edit=' . $fkInDocs[(int)$r['id']][0]['id']) ?>#form-faktur"><?= icon('edit', 16) ?> Data fakturnya</a><?php endif; ?>
             <a class="dd__item" href="<?= url($base . '&edit=' . $r['id']) ?>#form-invin"><?= icon('edit', 16) ?> Ubah</a>
             <?php if ($r['paid_date']): ?>
               <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="unpay_invin"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><input type="hidden" name="back" value="<?= e($base) ?>"><button class="dd__item"><?= icon('undo', 16) ?> Batalkan lunas</button></form>
