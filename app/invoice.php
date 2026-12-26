@@ -369,7 +369,11 @@ function project_invoice_summary(int $pid): array
     $unpaid = array_filter($s['in'], fn($r) => !$r['paid_date']);
     $s['vendorOpen'] = array_sum(array_map(fn($r) => (float)$r['amount'], $unpaid));
     $s['vendorOpenN'] = count($unpaid);
-    $s['ppnOut'] = (float)q_val("SELECT COALESCE(SUM(t.ppn),0) FROM tax_invoices t JOIN invoices_out o ON o.id = t.invoice_out_id WHERE t.direction = 'out' AND o.project_id = ?", [$pid]);
+    $s['ppnOut'] = 0.0; $s['ppnWapu'] = 0.0;
+    foreach (q_all("SELECT t.number, t.ppn FROM tax_invoices t JOIN invoices_out o ON o.id = t.invoice_out_id WHERE t.direction = 'out' AND o.project_id = ?", [$pid]) as $t) {
+        $s['ppnOut'] += (float)$t['ppn'];
+        if (fk_not_self((string)$t['number'])) $s['ppnWapu'] += (float)$t['ppn'];
+    }
     $s['ppnIn'] = (float)q_val("SELECT COALESCE(SUM(t.ppn),0) FROM tax_invoices t LEFT JOIN expenses e ON e.id = t.expense_id LEFT JOIN invoices_in ii ON ii.id = t.invoice_in_id
                                 WHERE t.direction = 'in' AND COALESCE(e.project_id, ii.project_id) = ?", [$pid]);
     $aw = awaiting_faktur((string)$pid);
@@ -402,8 +406,8 @@ function render_project_invoices(int $pid, bool $full = true): string
       </a>
       <a class="pinv__box" href="<?= $lnk('fmasuk', $s['await'] ? '&lihat=tunggu' : '') ?>">
         <small><?= icon('qr', 15) ?> Faktur pajak · PPN netto</small>
-        <b><?= rupiah($s['ppnOut'] - $s['ppnIn']) ?></b>
-        <span>Keluaran <?= rupiah($s['ppnOut'], true) ?> − masukan <?= rupiah($s['ppnIn'], true) ?></span>
+        <b><?= rupiah($s['ppnOut'] - $s['ppnWapu'] - $s['ppnIn']) ?></b>
+        <span>Keluaran <?= rupiah($s['ppnOut'], true) ?><?= $s['ppnWapu'] > 0 ? ' (dipungut klien ' . rupiah($s['ppnWapu'], true) . ')' : '' ?> − masukan <?= rupiah($s['ppnIn'], true) ?></span>
         <span class="<?= $s['await'] ? 'pinv__warn' : 'pinv__ok' ?>"><?= $s['await'] ? $s['await'] . ' menunggu faktur vendor · ±' . rupiah($s['awaitPpn'], true) : 'Tidak ada faktur yang ditunggu' ?><?= $s['invNoFk'] ? ' · ' . $s['invNoFk'] . ' invoice keluar belum berfaktur' : '' ?></span>
         <?php if ($s['check']): ?><span class="pinv__bad"><?= icon('alert', 12) ?> <?= $s['check'] ?> perlu dicek</span><?php endif; ?>
       </a>
@@ -464,4 +468,24 @@ function check_issues(string $pf = ''): array
                    LEFT JOIN projects pi ON pi.id = i.project_id LEFT JOIN projects pe ON pe.id = e.project_id
                    WHERE NOT (i.project_id <=> e.project_id)$pw2 ORDER BY i.inv_date DESC", $pp2);
     return ['nolink' => $nolink, 'orphan' => $orphan, 'proj' => $proj, 'n' => count($nolink) + count($orphan) + count($proj)];
+}
+
+/* =============================================================
+   Kode transaksi faktur Coretax = 2 digit pertama nomor faktur.
+   02 pemungut instansi pemerintah · 03 pemungut selain instansi pemerintah (BUMN dll.)
+   07 tidak dipungut · 08 dibebaskan → PPN keluaran ini tidak disetor sendiri oleh CTU.
+   ============================================================= */
+const FK_KODE_LABEL = [
+    '01' => 'bukan pemungut', '02' => 'dipungut instansi pemerintah', '03' => 'dipungut pemungut selain instansi pemerintah',
+    '04' => 'DPP nilai lain', '05' => 'besaran tertentu', '06' => 'turis asing', '07' => 'tidak dipungut', '08' => 'dibebaskan',
+    '09' => 'penyerahan aktiva', '10' => 'lainnya',
+];
+function fk_kode(string $number): string { $d = preg_replace('/\D+/', '', $number); return strlen($d) >= 13 ? substr($d, 0, 2) : ''; }
+/** PPN keluaran yang tidak disetor CTU: dipungut pembeli (02/03) atau tidak dipungut/dibebaskan (07/08). */
+function fk_not_self(string $number): ?string
+{
+    $k = fk_kode($number);
+    if ($k === '02' || $k === '03') return 'dipungut';
+    if ($k === '07' || $k === '08') return 'tidak';
+    return null;
 }

@@ -921,6 +921,7 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
               <span class="muted">DPP <?= rupiah($r['dpp'], true) ?></span>
               <?php if ($r['is_done']): ?><span class="tag tag--good"><?= $dir === 'in' ? 'Dikreditkan' : 'Dilaporkan' ?></span><?php endif; ?>
               <?php if ($dir === 'in' && !$r['expense_id'] && !$r['invoice_in_id']): ?><span class="tag tag--warn" title="Belum ditautkan ke bon biaya">Tanpa bon</span><?php endif; ?>
+              <?php if ($dir === 'out' && ($ns = fk_not_self((string)$r['number']))): ?><span class="tag tag--blue" title="Kode <?= e(fk_kode($r['number'])) ?>: <?= e(FK_KODE_LABEL[fk_kode($r['number'])] ?? '') ?>"><?= $ns === 'dipungut' ? 'Dipungut klien' : 'Tidak dipungut' ?></span><?php endif; ?>
               <?php if ($dir === 'out' && !$r['invoice_out_id']): ?><span class="tag tag--warn">Tanpa invoice</span><?php endif; ?>
             </small>
           </div>
@@ -949,15 +950,30 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
 /* ======================================================= REKAP PPN */
 elseif ($tab === 'rekap'):
     $per = [];
-    for ($m = 1; $m <= 12; $m++) $per[sprintf('%d-%02d', $year, $m)] = ['out' => 0.0, 'in' => 0.0, 'nout' => 0, 'nin' => 0, 'pending' => 0];
-    foreach (q_all("SELECT direction, masa, SUM(ppn) s, COUNT(*) n, SUM(is_done = 0) p FROM tax_invoices WHERE LEFT(masa,4) = ? GROUP BY direction, masa", [(string)$year]) as $r) {
+    for ($m = 1; $m <= 12; $m++) $per[sprintf('%d-%02d', $year, $m)] = ['out' => 0.0, 'wapu' => 0.0, 'in' => 0.0, 'nout' => 0, 'nin' => 0, 'pending' => 0];
+    foreach (q_all("SELECT direction, masa, number, ppn, is_done FROM tax_invoices WHERE LEFT(masa,4) = ?", [(string)$year]) as $r) {
         if (!isset($per[$r['masa']])) continue;
-        $per[$r['masa']][$r['direction']] = (float)$r['s'];
-        $per[$r['masa']]['n' . $r['direction']] = (int)$r['n'];
-        $per[$r['masa']]['pending'] += (int)$r['p'];
+        $x = &$per[$r['masa']];
+        $x[$r['direction']] += (float)$r['ppn'];
+        $x['n' . $r['direction']]++;
+        if (!$r['is_done']) $x['pending']++;
+        // PPN keluaran yang dipungut klien (kode 02/03) atau tidak dipungut (07/08) tidak disetor CTU
+        if ($r['direction'] === 'out' && fk_not_self((string)$r['number'])) $x['wapu'] += (float)$r['ppn'];
+        unset($x);
     }
     $sumOut = array_sum(array_column($per, 'out'));
+    $sumWapu = array_sum(array_column($per, 'wapu'));
     $sumIn = array_sum(array_column($per, 'in'));
+    $sumNet = $sumOut - $sumWapu - $sumIn;
+    // Kode faktur tidak cocok dengan pembayaran: klien memungut PPN tapi faktur bukan 02/03, atau sebaliknya
+    $kodeIssues = [];
+    foreach (q_all("SELECT t.id, t.number, t.masa, t.invoice_out_id, i.number inv_no, (SELECT COALESCE(SUM(p.ppn_wapu),0) FROM invoice_out_payments p WHERE p.invoice_id = i.id) wapu_paid,
+                           (SELECT COUNT(*) FROM invoice_out_payments p WHERE p.invoice_id = i.id) npay
+                    FROM tax_invoices t JOIN invoices_out i ON i.id = t.invoice_out_id WHERE t.direction = 'out' AND LEFT(t.masa,4) = ?", [(string)$year]) as $r) {
+        $isW = fk_not_self((string)$r['number']) === 'dipungut';
+        if ((float)$r['wapu_paid'] > 0 && !$isW) $kodeIssues[] = $r + ['why' => 'kode'];
+        elseif ($isW && (int)$r['npay'] > 0 && (float)$r['wapu_paid'] <= 0) $kodeIssues[] = $r + ['why' => 'bayar'];
+    }
     // Pemeriksaan kelengkapan
     $invNoFk = q_all("SELECT i.id, i.number, i.client_name, i.ppn FROM invoices_out i WHERE i.inv_year = ? AND i.status <> 'batal' AND i.ppn > 0
                       AND NOT EXISTS (SELECT 1 FROM tax_invoices t WHERE t.direction = 'out' AND t.invoice_out_id = i.id) ORDER BY i.seq", [$year]);
@@ -966,17 +982,21 @@ elseif ($tab === 'rekap'):
     $nowMasa = date('Y-m');
 ?>
 <section class="kpis kpis--3">
-  <div class="kpi"><span class="kpi__ic" style="--c:#14222D"><?= icon('arrow-up', 20) ?></span><div><small>PPN keluaran <?= $year ?></small><b><?= rupiah($sumOut, true) ?></b></div></div>
+  <div class="kpi"><span class="kpi__ic" style="--c:#14222D"><?= icon('arrow-up', 20) ?></span><div><small>PPN keluaran <?= $year ?></small><b><?= rupiah($sumOut, true) ?></b><?php if ($sumWapu > 0): ?><small class="kpi__sub">dipungut klien <?= rupiah($sumWapu, true) ?></small><?php endif; ?></div></div>
   <div class="kpi"><span class="kpi__ic" style="--c:#1A64A8"><?= icon('arrow-down', 20) ?></span><div><small>PPN masukan <?= $year ?></small><b><?= rupiah($sumIn, true) ?></b></div></div>
-  <div class="kpi"><span class="kpi__ic" style="--c:<?= $sumOut - $sumIn > 0 ? '#B4530A' : '#1A64A8' ?>"><?= icon('coins', 20) ?></span><div><small><?= $sumOut - $sumIn > 0 ? 'Kurang bayar setahun' : 'Lebih bayar setahun' ?></small><b><?= rupiah(abs($sumOut - $sumIn), true) ?></b></div></div>
+  <div class="kpi"><span class="kpi__ic" style="--c:<?= $sumNet > 0 ? '#B4530A' : '#1A64A8' ?>"><?= icon('coins', 20) ?></span><div><small><?= $sumNet > 0 ? 'Kurang bayar setahun' : 'Lebih bayar setahun' ?></small><b><?= rupiah(abs($sumNet), true) ?></b></div></div>
 </section>
 
-<?php if ($invNoFk || (int)$bonNoFk['n'] > 0): ?>
+<?php if ($invNoFk || (int)$bonNoFk['n'] > 0 || $kodeIssues): ?>
 <section class="card fkcheck">
   <h3 class="card__title"><?= icon('alert', 18) ?> Perlu dilengkapi</h3>
   <ul>
     <?php if ($invNoFk): ?><li><b><?= count($invNoFk) ?> invoice keluar ber-PPN belum ada faktur keluarannya</b> (PPN <?= rupiah(array_sum(array_column($invNoFk, 'ppn'))) ?>):
       <?php foreach (array_slice($invNoFk, 0, 6) as $i => $r): ?><?= $i ? ', ' : ' ' ?><a class="link" href="<?= url('invoice-lihat.php?id=' . $r['id']) ?>"><?= e($r['number']) ?></a><?php endforeach; ?><?= count($invNoFk) > 6 ? ', …' : '' ?></li><?php endif; ?>
+    <?php foreach ($kodeIssues as $r): ?><li>
+      <?php if ($r['why'] === 'kode'): ?><b>Faktur <span class="mono"><?= e($r['number']) ?></span> berkode <?= e(fk_kode($r['number'])) ?></b>, padahal di invoice <a class="link" href="<?= url('invoice-lihat.php?id=' . $r['invoice_out_id']) ?>"><?= e($r['inv_no']) ?></a> PPN-nya dicatat dipungut klien. Faktur untuk pemungut seharusnya berkode 02 (instansi pemerintah) atau 03 (BUMN dll.), jadi mungkin perlu faktur pengganti. Sampai itu dibetulkan, rekap menghitungnya sebagai PPN yang disetor sendiri.
+      <?php else: ?><b>Faktur <span class="mono"><?= e($r['number']) ?></span> berkode <?= e(fk_kode($r['number'])) ?> (dipungut klien)</b>, tapi di pembayaran invoice <a class="link" href="<?= url('invoice-lihat.php?id=' . $r['invoice_out_id']) ?>#bayar"><?= e($r['inv_no']) ?></a> PPN dipungutnya belum diisi. Isi lewat "Tambah potongan klien" supaya invoice tidak tampil kurang bayar.<?php endif; ?>
+    </li><?php endforeach; ?>
     <?php if ((int)$bonNoFk['n'] > 0): ?><li><b><?= (int)$bonNoFk['n'] ?> bon bertanda Faktur belum diunggah faktur masukannya</b> (PPN ±<?= rupiah($bonNoFk['s']) ?>). Tanpa faktur, PPN ini tidak bisa dikreditkan. <a class="link" href="<?= url('invoice.php?tab=fmasuk&tahun=' . $year . '&baru=1') ?>#form-faktur">Unggah faktur</a></li><?php endif; ?>
   </ul>
 </section>
@@ -986,22 +1006,22 @@ elseif ($tab === 'rekap'):
   <div class="card__head"><h3>PPN per masa <?= $year ?></h3><small class="muted">Dari faktur yang tercatat · cocokkan dengan Coretax sebelum lapor</small></div>
   <div class="tablewrap">
     <table class="table rekap">
-      <thead><tr><th>Masa</th><th class="num">PPN keluaran</th><th class="num">PPN masukan</th><th class="num">Selisih</th><th>Catatan</th></tr></thead>
+      <thead><tr><th>Masa</th><th class="num">PPN keluaran</th><th class="num">PPN masukan</th><th class="num">Selisih (disetor CTU)</th><th>Catatan</th></tr></thead>
       <tbody>
-        <?php foreach ($per as $m => $r): $diff = $r['out'] - $r['in']; $empty = !$r['nout'] && !$r['nin']; ?>
+        <?php foreach ($per as $m => $r): $diff = $r['out'] - $r['wapu'] - $r['in']; $empty = !$r['nout'] && !$r['nin']; ?>
           <tr class="<?= $empty ? 'is-dim' : '' ?>">
             <td><b><?= e(masa_label($m)) ?></b><?= $m === $nowMasa ? ' <span class="tag tag--blue">berjalan</span>' : '' ?></td>
-            <td class="num"><?= $r['nout'] ? rupiah($r['out']) . '<br><small class="muted">' . $r['nout'] . ' faktur</small>' : '–' ?></td>
+            <td class="num"><?= $r['nout'] ? rupiah($r['out']) . '<br><small class="muted">' . $r['nout'] . ' faktur</small>' . ($r['wapu'] > 0 ? '<br><small class="rekap__wapu">− dipungut klien ' . rupiah($r['wapu']) . '</small>' : '') : '–' ?></td>
             <td class="num"><?= $r['nin'] ? rupiah($r['in']) . '<br><small class="muted">' . $r['nin'] . ' faktur</small>' : '–' ?></td>
-            <td class="num"><?php if ($empty): ?>–<?php else: ?><b class="<?= $diff > 0 ? 'neg' : 'pos' ?>"><?= $diff > 0 ? '⚠ Kurang bayar ' : '✓ Lebih bayar ' ?><?= rupiah(abs($diff)) ?></b><?php endif; ?></td>
+            <td class="num"><?php if ($empty): ?>–<?php elseif (abs($diff) < 1): ?><b class="pos">✓ Nihil</b><?php else: ?><b class="<?= $diff > 0 ? 'neg' : 'pos' ?>"><?= $diff > 0 ? '⚠ Kurang bayar ' : '✓ Lebih bayar ' ?><?= rupiah(abs($diff)) ?></b><?php endif; ?></td>
             <td><?php if ($r['pending']): ?><span class="tag tag--warn"><?= $r['pending'] ?> belum dilaporkan/dikreditkan</span><?php elseif (!$empty): ?><span class="tag tag--good">Semua ditandai selesai</span><?php endif; ?></td>
           </tr>
         <?php endforeach; ?>
       </tbody>
-      <tfoot><tr><td>Total</td><td class="num"><?= rupiah($sumOut) ?></td><td class="num"><?= rupiah($sumIn) ?></td><td class="num"><?= rupiah($sumOut - $sumIn) ?></td><td></td></tr></tfoot>
+      <tfoot><tr><td>Total</td><td class="num"><?= rupiah($sumOut) ?><?= $sumWapu > 0 ? '<br><small class="rekap__wapu">− dipungut klien ' . rupiah($sumWapu) . '</small>' : '' ?></td><td class="num"><?= rupiah($sumIn) ?></td><td class="num"><?= $sumNet < 0 ? '− ' : '' ?><?= rupiah(abs($sumNet)) ?></td><td></td></tr></tfoot>
     </table>
   </div>
-  <p class="note">Kurang bayar = PPN keluaran lebih besar dari masukan, selisihnya disetor. Lebih bayar bisa dikompensasikan ke masa berikutnya. Faktur masukan boleh dikreditkan di masa yang berbeda dengan tanggal faktur (maks. 3 masa), atur lewat isian Masa pajak.</p>
+  <p class="note">PPN keluaran dari faktur berkode 02/03 sudah dipungut dan disetor klien (instansi pemerintah/BUMN), dan kode 07/08 tidak dipungut, jadi keduanya tidak ikut disetor CTU, tapi fakturnya tetap dilaporkan di SPT Masa. Kode faktur dibaca dari 2 digit pertama nomornya. Kurang bayar = PPN keluaran yang disetor sendiri lebih besar dari masukan, selisihnya disetor. Lebih bayar bisa dikompensasikan ke masa berikutnya. Faktur masukan boleh dikreditkan di masa yang berbeda dengan tanggal faktur (maks. 3 masa), atur lewat isian Masa pajak.</p>
 </section>
 
 <?php

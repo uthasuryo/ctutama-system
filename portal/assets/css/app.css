@@ -2185,3 +2185,5 @@ html.csel-lock { overflow: hidden; }
 .paynext > summary { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 1.5px dashed #CFC8BD; border-radius: 10px; cursor: pointer; list-style: none; font-size: .84rem; font-weight: 700; }
 .paynext > summary::-webkit-details-marker { display: none; }
 .paynext[open] > summary { margin-bottom: 12px; }
+.rekap__wapu { color: var(--blue, #1A64A8); font-weight: 600; }
+.kpi__sub { display: block; margin-top: 2px; font-size: .72rem; color: var(--muted); }
