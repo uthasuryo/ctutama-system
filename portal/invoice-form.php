@@ -20,6 +20,8 @@ if (is_post()) {
         $desc = mb_substr(trim((string)$desc), 0, 255);
         $qty = (float)str_replace(',', '.', str_replace('.', '', (string)($_POST['it_qty'][$i] ?? '1')));
         $price = parse_rupiah((string)($_POST['it_price'][$i] ?? '')) ?? 0;
+        // Harga diketik termasuk PPN → harga satuan sebelum PPN (dibulatkan ke rupiah, seperti faktur Coretax)
+        if (input('price_incl') && input('tax_mode') !== 'none') $price = round($price / 1.11);
         if ($desc === '' && !$price) continue;
         $its[] = ['description' => $desc !== '' ? $desc : 'Item', 'qty' => $qty > 0 ? $qty : 1, 'unit' => mb_substr(trim((string)($_POST['it_unit'][$i] ?? '')), 0, 30) ?: null, 'price' => $price];
     }
@@ -179,7 +181,9 @@ require APP_ROOT . '/views/app_header.php';
           <?php endforeach; ?>
         </div>
         <button type="button" class="invadd" data-inv-add><?= icon('plus', 17) ?> Tambah baris</button>
-        <p class="note">Isi harga <b>sebelum PPN</b>. PPN dihitung otomatis di bawah.</p>
+        <label class="switch invincl" data-inv-inclwrap><input type="checkbox" name="price_incl" value="1" data-inv-incl <?= old('price_incl') ? 'checked' : '' ?>><i></i><span>Harga yang saya ketik <b>sudah termasuk PPN</b></span></label>
+        <p class="note" data-inv-note-excl>Isi harga <b>sebelum PPN</b>, PPN dihitung otomatis di bawah. Kalau harga Mas sudah termasuk PPN (mis. harga toko/penawaran), nyalakan pilihan di atas.</p>
+        <p class="note" data-inv-note-incl hidden>Harga satuan sebelum PPN dihitung otomatis (harga ÷ 1,11, dibulatkan) dan itulah yang tercetak di invoice. Karena pembulatan, total bisa selisih beberapa rupiah dari harga termasuk PPN.</p>
       </section>
     </div>
 

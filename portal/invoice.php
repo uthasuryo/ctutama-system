@@ -41,8 +41,13 @@ if (is_post()) {
             'project_id'  => (int)input('project_id', 0) ?: null,
             'description' => mb_substr(trim((string)input('description', '')), 0, 255) ?: null,
             'amount'      => parse_rupiah(input('amount')) ?? 0,
-            'ppn_amount'  => parse_rupiah(input('ppn_amount')) ?? 0,
+            'ppn_amount'  => 0,
         ];
+        // PPN: toggle menyala → angka yang diisi, atau otomatis 11/111 dari total bila kosong/0
+        if (input('has_ppn')) {
+            $pIn = parse_rupiah(input('ppn_amount'));
+            $d['ppn_amount'] = $pIn !== null && $pIn > 0 ? $pIn : ($d['amount'] > 0 ? ppn_included($d['amount']) : 0);
+        }
         $err = [];
         if ($d['vendor'] === '') $err[] = 'Isi nama vendor.';
         if (!$validDate($d['inv_date'])) $err[] = 'Tanggal invoice tidak valid.';
@@ -472,8 +477,12 @@ elseif ($tab === 'masuk'):
     <label class="f"><span>Nomor invoice vendor</span><input name="number" maxlength="80" value="<?= e($v('number')) ?>" placeholder="opsional"></label>
     <label class="f"><span>Tanggal invoice</span><input type="date" name="inv_date" required value="<?= e($v('inv_date', date('Y-m-d'))) ?>"></label>
     <label class="f"><span>Jatuh tempo</span><input type="date" name="due_date" value="<?= e($v('due_date')) ?>"></label>
-    <label class="f"><span>Total tagihan (Rp)</span><input name="amount" required inputmode="numeric" data-rupiah value="<?= e($money($v('amount'))) ?>" placeholder="sesuai invoice, termasuk PPN"></label>
-    <label class="f"><span>PPN di invoice (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah value="<?= e($money($v('ppn_amount'))) ?>" placeholder="kosongkan bila tidak ada faktur"></label>
+    <label class="f"><span>Total tagihan (Rp)</span><input name="amount" required inputmode="numeric" data-rupiah data-amount value="<?= e($money($v('amount'))) ?>" placeholder="sesuai invoice, termasuk PPN"></label>
+  </div>
+  <?php $hasPpn = old('has_ppn', null) !== null ? (bool)old('has_ppn') : (float)($edit['ppn_amount'] ?? 0) > 0; ?>
+  <div class="fakt">
+    <label class="switch"><input type="checkbox" name="has_ppn" value="1" data-faktur <?= $hasPpn ? 'checked' : '' ?>><i></i><span>Ada PPN / faktur pajak dari vendor PKP</span></label>
+    <label class="f fakt__ppn" <?= $hasPpn ? '' : 'hidden' ?>><span>PPN di dalam total (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($hasPpn ? $money($v('ppn_amount')) : '') ?>" placeholder="otomatis 11/111 dari total"></label>
   </div>
   <label class="f"><span>Proyek</span>
     <select name="project_id" data-search><option value="">— Biaya kantor (tidak terkait proyek) —</option>

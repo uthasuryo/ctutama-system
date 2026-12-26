@@ -1,5 +1,5 @@
 <?php
-// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi 6707749.
+// Dibuat otomatis oleh build-deploy.sh: sidik jari (sha1) semua file versi 8008a82.
 return [
   'app/.htaccess' => 'f501a3307e83832e730da850b05286b4bfba1a07',
   'app/actuals.php' => 'a48b4ebf052bd1fc571085171af59380e5f984b0',
@@ -19,7 +19,7 @@ return [
   'app/sessions.php' => '038a5b8092f0225f26cb15167670dcfa327ebb77',
   'app/totp.php' => '1546c2dc6edbef135f7a830412711c7fddfa8dbb',
   'app/upload.php' => 'ce516c0bd5be9ec9903ff4f639f6210e818376de',
-  'app/version.php' => '3e85afc3f29c7d881a1b050ee656d54e48809fd6',
+  'app/version.php' => 'd83105d9dcb90d761f833d84ba31ccb8b70e513a',
   'app/views/app_footer.php' => 'e616556ed9bc4eeccde10f8a924e941e1572b022',
   'app/views/app_header.php' => '7b98f85799ad268ac60f1ddb7939d2d6b2e73df8',
   'app/views/finance_compare.php' => '585bd82b5ec17851e50aed00cb20dfbafded1fe6',
@@ -36,7 +36,7 @@ return [
   'portal/_boot.php' => 'acf633864107a2d0d48a9d841482456884fad9e9',
   'portal/aktivitas.php' => '17dd2c92b54a4be33d0dc3ab0eed9ecca86642ba',
   'portal/akun.php' => 'd200644a819017856a756ebfd9018c88a48ede33',
-  'portal/assets/css/app.css' => '7c34c82db61b612bc16c9b6e55ef81735b8796a1',
+  'portal/assets/css/app.css' => '49b92d20649f46120c0d7c582abed5be5148efeb',
   'portal/assets/img/apple-touch-icon.png' => 'f456d334a46d4583fa0cfe65f6f69b73c5141296',
   'portal/assets/img/favicon.png' => 'f9b57c52213efd4ea6df78dc7f4d218cd4afce5e',
   'portal/assets/img/kop-footer.png' => '112c4cbd032003847ff8e7d0679c850fa1f92b44',
@@ -46,7 +46,7 @@ return [
   'portal/assets/js/dobel.js' => '18694ea058b45233646ddbd97744591f2b55d93d',
   'portal/assets/js/faktur.js' => 'd5b61dafa251406af26bd7b20cf63eb5021eae42',
   'portal/assets/js/investasi.js' => '9ad39b5a33546b8fe9bc7496fcc45113eea63e13',
-  'portal/assets/js/invoice.js' => '91b22ecd97a54060a3c5e4fc3d22fec2ca075aa5',
+  'portal/assets/js/invoice.js' => 'b4ada1af4ebf7483c1dd03c7ec4ac2fb13259e90',
   'portal/assets/js/kalkulator.js' => '5525e95e4820138b6c2c593bc67f808067d7da53',
   'portal/assets/js/kuitansi.js' => 'efc8771f0f83cfb696c481ef81ee528f0df6fed4',
   'portal/assets/js/margin-calc.js' => '2ef75459d11744deb6c7a66c6c65e85237f483cf',
@@ -63,9 +63,9 @@ return [
   'portal/index.php' => 'e2cf0f7d2a86b0be08bc577834858f7c8a6d92d1',
   'portal/investasi-detail.php' => '4ce57d0f3cd78ba05f3621956ab92a9162ae7bbd',
   'portal/investasi.php' => '9c61bcb033087981b5c6198720ef127f5380e608',
-  'portal/invoice-form.php' => '1bcb7eddfcd0dda3d9df2b5b1b696adf854cd9ba',
+  'portal/invoice-form.php' => '00a8986f5e4a716a657940c587e5ad696fbf4278',
   'portal/invoice-lihat.php' => '95408ad70178e07290fcd139ee980585e8e1bdfe',
-  'portal/invoice.php' => '5a95a2185e9edd59501f743fda7325a3aa320316',
+  'portal/invoice.php' => '03d050c84f7466c55398408ad699b952fad77277',
   'portal/kalkulator.php' => '09f1dcad61fee1c0c0de729e10d84b77270554d4',
   'portal/keuangan.php' => '0467ca9f5b61ae427447f37e667ce8af0d0b7e84',
   'portal/kuitansi-form.php' => '4ab332a18832b794d79ae50582721fdefd0a9ad7',

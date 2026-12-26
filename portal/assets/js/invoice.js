@@ -20,13 +20,29 @@
     });
   };
 
+  const inclChk = $('[data-inv-incl]');
   function calc() {
     let sub = 0;
+    const ppnMode = $('[data-inv-tax]:checked')?.value !== 'none';
+    const incl = !!(inclChk && inclChk.checked && ppnMode);
     box.querySelectorAll('[data-inv-row]').forEach(row => {
-      const line = Math.round(qty(row.querySelector('[data-inv-qty]').value) * num(row.querySelector('[data-inv-price]').value));
+      const raw = num(row.querySelector('[data-inv-price]').value);
+      const unit = incl ? Math.round(raw / 1.11) : raw; // harga satuan sebelum PPN
+      const line = Math.round(qty(row.querySelector('[data-inv-qty]').value) * unit);
       row.querySelector('[data-inv-line]').textContent = rp(line);
+      let hint = row.querySelector('[data-inv-excl]');
+      if (incl && raw) {
+        if (!hint) { hint = document.createElement('small'); hint.className = 'invit__excl'; hint.dataset.invExcl = ''; row.querySelector('.invit__price').appendChild(hint); }
+        hint.textContent = 'sebelum PPN ' + rp(unit);
+      } else if (hint) hint.remove();
+      row.querySelectorAll('[data-inv-price]').forEach(p => { p.placeholder = incl ? 'termasuk PPN' : 'sebelum PPN'; });
       sub += line;
     });
+    if (inclChk) {
+      $('[data-inv-inclwrap]').hidden = !ppnMode;
+      $('[data-inv-note-incl]').hidden = !incl;
+      $('[data-inv-note-excl]').hidden = incl;
+    }
     const disc = Math.min(num($('[data-inv-disc]').value), sub);
     const base = sub - disc;
     const ppnOn = $('[data-inv-tax]:checked')?.value !== 'none';

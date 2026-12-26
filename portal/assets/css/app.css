@@ -2103,3 +2103,6 @@ html.csel-lock { overflow: hidden; }
   .rcdoc__sign { font-size: 13px; min-width: 0; }
   .rcdoc__space { height: 70px; width: 140px; margin: 8px auto; }
 }
+/* Invoice keluar: harga termasuk PPN */
+.invincl { margin-top: 12px; }
+.invit__excl { display: block; margin-top: 4px; font-size: .74rem; color: var(--good-ink); font-weight: 600; }
