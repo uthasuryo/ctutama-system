@@ -1874,6 +1874,15 @@ html.csel-lock { overflow: hidden; }
 .invpays { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
 .invpays li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .invpays li > div { display: grid; gap: 2px; min-width: 0; }
+/* Baris pembayaran: info + tombol di atas, rincian potongan & form ubah selebar kartu di bawah */
+.invpays li.invpay { display: block; }
+.invpay__top { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+.invpay__info { display: grid; gap: 2px; min-width: 0; }
+.invpay__act { display: flex !important; align-items: center; gap: 4px; flex: none; }
+.invpay__cuts { display: grid; gap: 3px; margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #FAF8F5; font-size: .8rem; }
+.invpay__cuts div { display: flex; justify-content: space-between; gap: 10px; }
+.invpay__cuts dt { color: var(--muted); }
+.invpay__cuts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .invpays small { color: var(--muted); font-size: .78rem; }
 .invpayform .fgrid { margin-bottom: 12px; }
 .invpayform > .f { margin-bottom: 12px; }
@@ -2151,3 +2160,28 @@ html.csel-lock { overflow: hidden; }
 .ckgrp span { font-size: .78rem; color: var(--muted); }
 .xrow > .btn, .xrow > details > summary.btn { flex: none; }
 .pinv__box .pinv__bad { display: inline-flex; align-items: center; gap: 4px; color: var(--bad-ink); font-weight: 700; }
+/* Pembayaran invoice keluar: PPN dipungut & ringkasan pelunasan */
+.wapu { display: grid; gap: 10px; margin: 4px 0 2px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.wapu .switch small { font-weight: 500; }
+.settle { margin: 4px 0 0; padding: 9px 12px; border-radius: 10px; background: #F1EEE9; color: var(--ink); font-size: .82rem; font-weight: 700; }
+.settle--ok { background: var(--good-bg); color: var(--good-ink); }
+.settle--bad { background: var(--bad-bg); color: var(--bad-ink); }
+.payedit { margin-top: 8px; }
+.payedit > summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; list-style: none; color: var(--blue, #1A64A8); font-size: .82rem; font-weight: 700; }
+.payedit > summary::-webkit-details-marker { display: none; }
+.payedit__form { display: grid; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 10px; background: #FAF8F5; }
+.payedit__form .f, .paycut .f { margin: 0; }
+.payedit__form .btn { justify-self: start; }
+.f__hint { display: block; margin-top: 4px; color: var(--muted); font-size: .74rem; font-weight: 500; }
+/* Form catat pembayaran */
+.invpayform__h { margin: 4px 0 10px; font-size: .9rem; }
+.fgrid--pay { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.fgrid--pay .f > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paycut { display: grid; gap: 10px; margin: 0 0 12px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.paycut legend { padding: 0 6px; font-size: .8rem; font-weight: 800; }
+.paycut legend small { font-weight: 500; color: var(--muted); }
+.paycut .fgrid { margin: 0 !important; }
+.paynext { margin-top: 4px; }
+.paynext > summary { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 1.5px dashed #CFC8BD; border-radius: 10px; cursor: pointer; list-style: none; font-size: .84rem; font-weight: 700; }
+.paynext > summary::-webkit-details-marker { display: none; }
+.paynext[open] > summary { margin-bottom: 12px; }

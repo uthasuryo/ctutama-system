@@ -197,7 +197,7 @@ function annual_normalize(array $in): array
 /** Buat tabel/kolom yang belum ada bila database dipasang dari versi lama. */
 function ensure_schema(): void
 {
-    if (!empty($_SESSION['_schema_v14'])) return;
+    if (!empty($_SESSION['_schema_v15'])) return;
     $need = ['project_calculations', 'security_events', 'media_optimized', 'project_albums', 'project_checklist', 'expenses', 'project_offers', 'project_interests'];
     $have = (int)q_val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (' . implode(',', array_fill(0, count($need), '?')) . ')', $need);
     if ($have < count($need)) {
@@ -263,6 +263,11 @@ function ensure_schema(): void
         db()->exec(substr($sql, $pos));
     }
     $_SESSION['_schema_v14'] = true;
+    // v15: pembayaran invoice keluar — PPN dipungut klien (pemungut) & potongan lain (biaya transfer)
+    if ($col('invoice_out_payments', 'id') && !$col('invoice_out_payments', 'ppn_wapu')) {
+        db()->exec('ALTER TABLE invoice_out_payments ADD COLUMN ppn_wapu DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER pph, ADD COLUMN fee DECIMAL(18,2) NOT NULL DEFAULT 0 AFTER ppn_wapu');
+    }
+    $_SESSION['_schema_v15'] = true;
 }
 
 /**

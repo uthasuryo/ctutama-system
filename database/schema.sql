@@ -409,6 +409,8 @@ CREATE TABLE IF NOT EXISTS invoice_out_payments (
   pay_date    DATE NOT NULL,
   amount      DECIMAL(18,2) NOT NULL,
   pph         DECIMAL(18,2) NOT NULL DEFAULT 0,
+  ppn_wapu    DECIMAL(18,2) NOT NULL DEFAULT 0,
+  fee         DECIMAL(18,2) NOT NULL DEFAULT 0,
   cash_tx_id  INT UNSIGNED NULL,
   note        VARCHAR(255) NULL,
   created_by  INT UNSIGNED NULL,

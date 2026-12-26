@@ -425,7 +425,7 @@ if ($tab === 'keluar'):
     foreach ($rows as &$r) {
         $pd = $paid[(int)$r['id']] ?? [];
         $r['_st'] = inv_state($r, $pd);
-        $r['_got'] = ($pd['amount'] ?? 0) + ($pd['pph'] ?? 0);
+        $r['_got'] = inv_settled($pd);
         $r['_rest'] = max(0, (float)$r['total'] - $r['_got']);
         if ($r['status'] === 'batal') continue;
         $sum['tagih'] += (float)$r['total'];

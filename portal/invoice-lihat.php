@@ -16,7 +16,9 @@ if (is_post()) {
         $date = (string)input('pay_date', date('Y-m-d'));
         $amount = parse_rupiah(input('amount')) ?? 0;
         $pph = parse_rupiah(input('pph')) ?? 0;
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date) || ($amount <= 0 && $pph <= 0) || $amount < 0 || $pph < 0) {
+        $ppnW = input('wapu') ? (parse_rupiah(input('ppn_wapu')) ?? 0) : 0;
+        $fee = parse_rupiah(input('fee')) ?? 0;
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !strtotime($date) || ($amount <= 0 && $pph <= 0 && $ppnW <= 0) || $amount < 0 || $pph < 0 || $ppnW < 0 || $fee < 0) {
             flash('error', 'Isi tanggal dan jumlah yang diterima.');
             redirect($self . '#bayar');
         }
@@ -35,15 +37,29 @@ if (is_post()) {
             ]);
             $cashId = (int)db()->lastInsertId();
         }
-        q('INSERT INTO invoice_out_payments (invoice_id, pay_date, amount, pph, cash_tx_id, note, created_by) VALUES (?,?,?,?,?,?,?)',
-          [$inv['id'], $date, $amount, $pph, $cashId, mb_substr(trim((string)input('note', '')), 0, 255) ?: null, $me['id']]);
-        log_activity('bayar_invoice', $inv['number'] . ' · ' . rupiah($amount) . ($pph ? ' + PPh ' . rupiah($pph) : ''));
+        q('INSERT INTO invoice_out_payments (invoice_id, pay_date, amount, pph, ppn_wapu, fee, cash_tx_id, note, created_by) VALUES (?,?,?,?,?,?,?,?,?)',
+          [$inv['id'], $date, $amount, $pph, $ppnW, $fee, $cashId, mb_substr(trim((string)input('note', '')), 0, 255) ?: null, $me['id']]);
+        log_activity('bayar_invoice', $inv['number'] . ' · ' . rupiah($amount) . ($pph ? ' + PPh ' . rupiah($pph) : '') . ($ppnW ? ' + PPN dipungut ' . rupiah($ppnW) : '') . ($fee ? ' + potongan ' . rupiah($fee) : ''));
         flash('success', 'Pembayaran ' . rupiah($amount) . ' dicatat' . match ($cashMode) {
             'link' => ' dan ditautkan ke uang masuk yang sudah ada di Buku Kas (tidak dicatat dua kali).',
             'new' => $cashId ? ' dan masuk Buku Kas.' : '.',
             default => '. Buku Kas tidak diubah.',
         });
         redirect($self);
+    }
+    /* Lengkapi potongan pembayaran yang sudah dicatat (uang diterima & Buku Kas tidak berubah) */
+    if ($action === 'edit_pay') {
+        $p = q_one('SELECT * FROM invoice_out_payments WHERE id = ? AND invoice_id = ?', [(int)input('pay_id'), $inv['id']]);
+        if ($p) {
+            $pph = parse_rupiah(input('pph')) ?? 0;
+            $ppnW = parse_rupiah(input('ppn_wapu')) ?? 0;
+            $fee = parse_rupiah(input('fee')) ?? 0;
+            if ($pph < 0 || $ppnW < 0 || $fee < 0) { flash('error', 'Potongan tidak valid.'); redirect($self . '#bayar'); }
+            q('UPDATE invoice_out_payments SET pph = ?, ppn_wapu = ?, fee = ?, note = ? WHERE id = ?', [$pph, $ppnW, $fee, mb_substr(trim((string)input('note', '')), 0, 255) ?: null, $p['id']]);
+            log_activity('ubah_bayar_invoice', $inv['number'] . ' · PPh ' . rupiah($pph) . ' · PPN dipungut ' . rupiah($ppnW) . ' · potongan ' . rupiah($fee));
+            flash('success', 'Potongan pembayaran diperbarui.');
+        }
+        redirect($self . '#bayar');
     }
     if ($action === 'del_pay') {
         $p = q_one('SELECT * FROM invoice_out_payments WHERE id = ? AND invoice_id = ?', [(int)input('pay_id'), $inv['id']]);
@@ -81,16 +97,19 @@ $cfg = inv_cfg();
 $lines = q_all('SELECT * FROM invoice_out_items WHERE invoice_id = ? ORDER BY sort, id', [$inv['id']]);
 $pays = q_all('SELECT * FROM invoice_out_payments WHERE invoice_id = ? ORDER BY pay_date, id', [$inv['id']]);
 $rcByPay = array_column(q_all("SELECT payment_id, id FROM receipts WHERE invoice_out_id = ? AND payment_id IS NOT NULL AND status <> 'batal'", [$inv['id']]), 'id', 'payment_id');
-$paid = ['amount' => array_sum(array_column($pays, 'amount')), 'pph' => array_sum(array_column($pays, 'pph'))];
+$paid = ['amount' => array_sum(array_column($pays, 'amount')), 'pph' => array_sum(array_column($pays, 'pph')),
+         'ppn' => array_sum(array_column($pays, 'ppn_wapu')), 'fee' => array_sum(array_column($pays, 'fee'))];
 $st = inv_state($inv, $paid);
-$rest = max(0, (float)$inv['total'] - $paid['amount'] - $paid['pph']);
+$rest = max(0, (float)$inv['total'] - inv_settled($paid));
+$ppnLeft = max(0, (float)$inv['ppn'] - $paid['ppn']); // PPN invoice yang belum tercatat dipungut klien
 $fks = q_all("SELECT * FROM tax_invoices WHERE direction = 'out' AND invoice_out_id = ? ORDER BY fdate", [$inv['id']]);
 $cashCands = $rest > 0 ? q_all("SELECT t.id, t.tx_date, t.party, t.description, t.amount, t.category FROM cash_tx t
     WHERE t.direction = 'in' AND t.tx_date >= DATE_SUB(?, INTERVAL 30 DAY)
       AND NOT EXISTS (SELECT 1 FROM invoice_out_payments x WHERE x.cash_tx_id = t.id)
     ORDER BY (t.project_id <=> ?) DESC, ABS(t.amount - ?) ASC LIMIT 40", [$inv['inv_date'], $inv['project_id'], $rest]) : [];
 $cashMatch = null;
-foreach ($cashCands as $c) {
+// Sudah ada pembayaran → sisa biasanya potongan klien, jangan menebak uang masuk lain
+if (!$pays) foreach ($cashCands as $c) {
     $near = (float)$c['amount'] > 0 && (float)$c['amount'] <= $rest + 1 && (float)$c['amount'] >= $rest * 0.9; // diterima setelah dipotong PPh
     if ($near) { $cashMatch = $c; break; }
 }
@@ -198,6 +217,8 @@ require APP_ROOT . '/views/app_header.php';
         <div><dt>Total tagihan</dt><dd><?= rupiah($inv['total']) ?></dd></div>
         <div><dt>Sudah diterima</dt><dd><?= rupiah($paid['amount']) ?></dd></div>
         <?php if ($paid['pph'] > 0): ?><div><dt>PPh dipotong klien</dt><dd><?= rupiah($paid['pph']) ?></dd></div><?php endif; ?>
+        <?php if ($paid['ppn'] > 0): ?><div><dt>PPN dipungut klien</dt><dd><?= rupiah($paid['ppn']) ?></dd></div><?php endif; ?>
+        <?php if ($paid['fee'] > 0): ?><div><dt>Potongan lain (biaya transfer)</dt><dd><?= rupiah($paid['fee']) ?></dd></div><?php endif; ?>
         <div class="invtot__grand"><dt>Sisa</dt><dd><?= rupiah($rest) ?></dd></div>
       </dl>
       <?php if ($inv['project_name']): ?><p class="note">Proyek: <a class="link" href="<?= url('proyek-detail.php?id=' . $inv['project_id']) ?>"><?= e($inv['project_name']) ?></a></p><?php endif; ?>
@@ -209,28 +230,60 @@ require APP_ROOT . '/views/app_header.php';
       <?php if ($pays): ?>
         <ul class="invpays">
           <?php foreach ($pays as $p): ?>
-            <li>
-              <div><b><?= rupiah($p['amount']) ?></b><small><?= tgl($p['pay_date']) ?><?= (float)$p['pph'] > 0 ? ' · PPh dipotong ' . rupiah($p['pph']) : '' ?><?= $p['cash_tx_id'] ? ' · di Buku Kas' : '' ?><?= $p['note'] ? ' · ' . e($p['note']) : '' ?></small></div>
-              <?php if (!empty($rcByPay[$p['id']])): ?><a class="btn btn--line btn--sm rclink" href="<?= url('kuitansi-lihat.php?id=' . $rcByPay[$p['id']]) ?>"><?= icon('receipt', 14) ?> Lihat kuitansi</a>
-              <?php else: ?><a class="btn btn--line btn--sm rclink" href="<?= url('kuitansi-form.php?bayar=' . $p['id']) ?>"><?= icon('receipt', 14) ?> Kuitansi</a><?php endif; ?>
-              <form method="post" data-confirm="Hapus pembayaran <?= e(rupiah($p['amount'])) ?>?<?= $p['cash_tx_id'] ? ' Transaksinya di Buku Kas ikut dipindah ke Tempat sampah.' : '' ?>">
-                <?= csrf_field() ?><input type="hidden" name="action" value="del_pay"><input type="hidden" name="pay_id" value="<?= (int)$p['id'] ?>">
-                <button class="iconbtn" aria-label="Hapus pembayaran"><?= icon('trash', 16) ?></button>
-              </form>
+            <li class="invpay">
+              <div class="invpay__top">
+                <div class="invpay__info"><b><?= rupiah($p['amount']) ?></b><small><?= tgl($p['pay_date']) ?><?= $p['cash_tx_id'] ? ' · di Buku Kas' : '' ?><?= $p['note'] ? ' · ' . e($p['note']) : '' ?></small></div>
+                <div class="invpay__act">
+                  <?php if (!empty($rcByPay[$p['id']])): ?><a class="btn btn--line btn--sm" href="<?= url('kuitansi-lihat.php?id=' . $rcByPay[$p['id']]) ?>"><?= icon('receipt', 14) ?> Lihat kuitansi</a>
+                  <?php else: ?><a class="btn btn--line btn--sm" href="<?= url('kuitansi-form.php?bayar=' . $p['id']) ?>"><?= icon('receipt', 14) ?> Kuitansi</a><?php endif; ?>
+                  <form method="post" data-confirm="Hapus pembayaran <?= e(rupiah($p['amount'])) ?>?<?= $p['cash_tx_id'] ? ' Transaksinya di Buku Kas ikut dipindah ke Tempat sampah.' : '' ?>">
+                    <?= csrf_field() ?><input type="hidden" name="action" value="del_pay"><input type="hidden" name="pay_id" value="<?= (int)$p['id'] ?>">
+                    <button class="iconbtn" aria-label="Hapus pembayaran"><?= icon('trash', 16) ?></button>
+                  </form>
+                </div>
+              </div>
+              <?php $cuts = array_filter(['PPh dipotong' => (float)$p['pph'], 'PPN dipungut' => (float)$p['ppn_wapu'], 'Biaya transfer' => (float)$p['fee']]); ?>
+              <?php if ($cuts): ?><dl class="invpay__cuts"><?php foreach ($cuts as $k => $n): ?><div><dt><?= $k ?></dt><dd><?= rupiah($n) ?></dd></div><?php endforeach; ?></dl><?php endif; ?>
+              <details class="payedit">
+                <summary><?= icon('edit', 13) ?> <?= $cuts ? 'Ubah potongan' : 'Tambah potongan klien (PPh, PPN, biaya transfer)' ?></summary>
+                <form method="post" class="form payedit__form">
+                  <?= csrf_field() ?><input type="hidden" name="action" value="edit_pay"><input type="hidden" name="pay_id" value="<?= (int)$p['id'] ?>">
+                  <label class="f"><span>PPh dipotong klien (Rp)</span><input name="pph" inputmode="numeric" data-rupiah value="<?= (float)$p['pph'] > 0 ? e(number_format((float)$p['pph'], 0, ',', '.')) : '' ?>" placeholder="0"></label>
+                  <label class="f"><span>PPN dipungut klien (Rp)</span><input name="ppn_wapu" inputmode="numeric" data-rupiah value="<?= (float)$p['ppn_wapu'] > 0 ? e(number_format((float)$p['ppn_wapu'], 0, ',', '.')) : '' ?>" placeholder="0"><?php if ((float)$inv['ppn'] > 0): ?><small class="f__hint">PPN di invoice: <?= rupiah($inv['ppn']) ?></small><?php endif; ?></label>
+                  <label class="f"><span>Biaya transfer / potongan lain (Rp)</span><input name="fee" inputmode="numeric" data-rupiah value="<?= (float)$p['fee'] > 0 ? e(number_format((float)$p['fee'], 0, ',', '.')) : '' ?>" placeholder="0"></label>
+                  <label class="f"><span>Catatan</span><input name="note" maxlength="255" value="<?= e((string)$p['note']) ?>" placeholder="opsional"></label>
+                  <p class="note">Uang diterima (<?= rupiah($p['amount']) ?>) dan Buku Kas tidak berubah.</p>
+                  <button class="btn btn--primary btn--sm"><?= icon('check', 15) ?> Simpan potongan</button>
+                </form>
+              </details>
             </li>
           <?php endforeach; ?>
         </ul>
       <?php endif; ?>
       <?php if ($rest > 0): ?>
+      <?php if ($pays): ?><p class="fkscan fkscan--warn">Kurang <b><?= rupiah($rest) ?></b>. Kalau kekurangan ini potongan klien (PPh, PPN dipungut, biaya transfer), isi lewat <b>"Tambah potongan klien"</b> di pembayaran di atas, bukan di sini.</p>
+      <details class="paynext"><summary><?= icon('plus', 15) ?> Catat uang masuk berikutnya</summary><?php endif; ?>
       <form method="post" class="form invpayform">
         <?= csrf_field() ?><input type="hidden" name="action" value="add_pay">
-        <div class="fgrid">
+        <?php if (!$pays): ?><h4 class="invpayform__h">Catat pembayaran</h4><?php endif; ?>
+        <div class="fgrid fgrid--pay">
           <label class="f"><span>Tanggal diterima</span><input type="date" name="pay_date" required value="<?= date('Y-m-d') ?>"></label>
-          <label class="f"><span>Uang diterima (Rp)</span><input name="amount" inputmode="numeric" data-rupiah value="<?= e(number_format($rest, 0, ',', '.')) ?>"></label>
-          <label class="f"><span>PPh dipotong klien (Rp)</span><input name="pph" inputmode="numeric" data-rupiah placeholder="0"></label>
+          <label class="f"><span>Uang masuk (Rp)</span><input name="amount" inputmode="numeric" data-rupiah data-settle value="<?= $pays ? '' : e(number_format($rest, 0, ',', '.')) ?>" placeholder="0"></label>
           <label class="f"><span>Masuk ke</span><select name="fund"><option value="">— Tidak diisi —</option><?php foreach (cash_funds() as $k => $n): ?><option value="<?= e($k) ?>"><?= e($n) ?></option><?php endforeach; ?></select></label>
+          <label class="f"><span>Catatan</span><input name="note" maxlength="255" placeholder="opsional, mis. termin 1"></label>
         </div>
-        <label class="f"><span>Catatan</span><input name="note" maxlength="255" placeholder="opsional, mis. termin 1"></label>
+        <fieldset class="paycut">
+          <legend>Dipotong klien <small>(bila ada)</small></legend>
+          <div class="fgrid fgrid--pay">
+            <label class="f"><span>PPh (Rp)</span><input name="pph" inputmode="numeric" data-rupiah placeholder="0" data-settle></label>
+            <label class="f"><span>Biaya transfer (Rp)</span><input name="fee" inputmode="numeric" data-rupiah placeholder="0" data-settle></label>
+          </div>
+          <?php if ((float)$inv['ppn'] > 0): ?>
+          <label class="switch"><input type="checkbox" name="wapu" value="1" data-wapu><i></i><span>Klien memungut PPN <small class="muted">(instansi pemerintah / BUMN)</small></span></label>
+          <label class="f" data-wapu-field hidden><span>PPN dipungut (Rp)</span><input name="ppn_wapu" inputmode="numeric" data-rupiah data-settle value="<?= e(number_format($ppnLeft, 0, ',', '.')) ?>"></label>
+          <?php endif; ?>
+        </fieldset>
+        <p class="settle" data-settle-out data-total="<?= (float)$rest ?>" hidden></p>
         <?php if ($cashMatch): ?><p class="fkscan fkscan--warn">Di Buku Kas sudah ada uang masuk <b><?= rupiah($cashMatch['amount']) ?></b> (<?= tgl($cashMatch['tx_date']) ?><?= $cashMatch['party'] ? ' · ' . e($cashMatch['party']) : '' ?>). Kalau itu pembayaran invoice ini, pilih "Sudah tercatat" agar tidak dihitung dua kali.</p><?php endif; ?>
         <fieldset class="paymode" data-paymode>
           <label class="radio"><input type="radio" name="cash_mode" value="new" <?= $cashMatch ? '' : 'checked' ?>><span><b>Catat di Buku Kas</b><small>Sebagai uang masuk baru</small></span></label>
@@ -244,9 +297,10 @@ require APP_ROOT . '/views/app_header.php';
             <?php foreach ($cashCands as $c): ?><option value="<?= (int)$c['id'] ?>" <?= $cashMatch && (int)$cashMatch['id'] === (int)$c['id'] ? 'selected' : '' ?> data-sub="<?= e(tgl($c['tx_date']) . ' · ' . $c['category'] . ($c['description'] ? ' · ' . $c['description'] : '')) ?>"><?= e(rupiah($c['amount']) . ($c['party'] ? ' · ' . $c['party'] : '')) ?></option><?php endforeach; ?>
           </select></label>
         <?php endif; ?>
-        <p class="note">Bila klien memotong PPh (mis. PPh 23 atau PPh final), isi uang yang benar-benar masuk dan potongannya. Keduanya dihitung sebagai pelunasan; minta bukti potongnya ke klien.</p>
+        <p class="note">Isi <b>uang yang benar-benar masuk</b> ke rekening (itu yang dicatat di Buku Kas), lalu potongannya: PPh yang dipotong klien (minta bukti potongnya), PPN yang dipungut bendahara, dan biaya transfer bila ada. Semuanya dihitung sebagai pelunasan.</p>
         <div class="upbox__foot"><span></span><button class="btn btn--primary btn--sm"><?= icon('check', 16) ?> Catat pembayaran</button></div>
       </form>
+      <?php if ($pays): ?></details><?php endif; ?>
       <?php else: ?><p class="note">Sudah lunas.</p><?php endif; ?>
     </section>
     <?php endif; ?>

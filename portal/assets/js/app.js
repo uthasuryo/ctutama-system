@@ -124,6 +124,38 @@
     ppn.addEventListener('input', () => { auto = num(ppn) === 0; });
   });
 
+  // ---------- Pembayaran invoice keluar: PPN dipungut klien & ringkasan pelunasan ----------
+  document.querySelectorAll('.invpayform').forEach(form => {
+    const num = el => el ? Number((el.value || '').replace(/[^\d]/g, '')) || 0 : 0;
+    const fmt = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+    const out = form.querySelector('[data-settle-out]');
+    const wapu = form.querySelector('[data-wapu]');
+    const wField = form.querySelector('[data-wapu-field]');
+    const amt = form.querySelector('[name="amount"]');
+    const total = out ? Number(out.dataset.total) || 0 : 0;
+    const settle = () => {
+      if (!out) return;
+      const parts = [...form.querySelectorAll('[data-settle]')].filter(i => !i.closest('[hidden]'));
+      const got = parts.reduce((a, i) => a + num(i), 0);
+      const diff = total - got;
+      out.hidden = got === 0;
+      out.className = 'settle' + (Math.abs(diff) < 1 ? ' settle--ok' : diff < 0 ? ' settle--bad' : '');
+      out.textContent = 'Dihitung pelunasan ' + fmt(got) + (Math.abs(diff) < 1 ? ' · invoice LUNAS' : diff > 0 ? ' · sisa ' + fmt(diff) : ' · lebih ' + fmt(-diff) + ' dari sisa tagihan');
+    };
+    if (wapu && wField) wapu.addEventListener('change', () => {
+      wField.hidden = !wapu.checked;
+      const p = num(wField.querySelector('input'));
+      // Uang diterima masih sama dengan sisa tagihan → kurangi PPN yang dipungut
+      if (amt && p) {
+        if (wapu.checked && num(amt) === Math.round(total)) amt.value = Math.max(0, Math.round(total - p)).toLocaleString('id-ID');
+        else if (!wapu.checked && num(amt) === Math.round(total - p)) amt.value = Math.round(total).toLocaleString('id-ID');
+      }
+      settle();
+    });
+    form.addEventListener('input', e => { if (e.target.matches('[data-settle]')) settle(); });
+    settle();
+  });
+
   // ---------- Halaman proyek ----------
   // Tab aktif selalu terlihat di layar sempit
   const onTab = document.querySelector('.ptabs a.is-on');

@@ -108,11 +108,17 @@ function inv_paid_map(array $ids): array
 {
     $ids = array_values(array_unique(array_map('intval', $ids)));
     if (!$ids) return [];
-    $rows = q_all('SELECT invoice_id, SUM(amount) a, SUM(pph) p, MAX(pay_date) last FROM invoice_out_payments
+    $rows = q_all('SELECT invoice_id, SUM(amount) a, SUM(pph) p, SUM(ppn_wapu) w, SUM(fee) f, MAX(pay_date) last FROM invoice_out_payments
                    WHERE invoice_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') GROUP BY invoice_id', $ids);
     $out = [];
-    foreach ($rows as $r) $out[(int)$r['invoice_id']] = ['amount' => (float)$r['a'], 'pph' => (float)$r['p'], 'last' => $r['last']];
+    foreach ($rows as $r) $out[(int)$r['invoice_id']] = ['amount' => (float)$r['a'], 'pph' => (float)$r['p'], 'ppn' => (float)$r['w'], 'fee' => (float)$r['f'], 'last' => $r['last']];
     return $out;
+}
+
+/** Nilai yang dihitung sebagai pelunasan: uang diterima + PPh dipotong + PPN dipungut klien + potongan lain. */
+function inv_settled(array $p): float
+{
+    return (float)($p['amount'] ?? 0) + (float)($p['pph'] ?? 0) + (float)($p['ppn'] ?? $p['ppn_wapu'] ?? 0) + (float)($p['fee'] ?? 0);
 }
 
 /**
@@ -122,7 +128,7 @@ function inv_paid_map(array $ids): array
 function inv_state(array $inv, array $paid = []): array
 {
     if ($inv['status'] === 'batal') return ['batal', 'Batal', 'tag'];
-    $got = ($paid['amount'] ?? 0) + ($paid['pph'] ?? 0);
+    $got = inv_settled($paid);
     if ($got >= (float)$inv['total'] - 1) return ['lunas', 'Lunas', 'tag tag--good'];
     $late = $inv['due_date'] && $inv['due_date'] < date('Y-m-d');
     if ($got > 0) return [$late ? 'lewat' : 'sebagian', $late ? 'Sebagian · lewat tempo' : 'Dibayar sebagian', $late ? 'tag tag--bad' : 'tag tag--blue'];
@@ -347,14 +353,16 @@ function project_invoice_summary(int $pid): array
 {
     $out = q_all("SELECT * FROM invoices_out WHERE project_id = ? AND status <> 'batal' ORDER BY inv_date DESC, seq DESC", [$pid]);
     $paid = inv_paid_map(array_column($out, 'id'));
-    $s = ['out' => $out, 'paidMap' => $paid, 'tagih' => 0.0, 'terima' => 0.0, 'outLate' => 0];
+    $s = ['out' => $out, 'paidMap' => $paid, 'tagih' => 0.0, 'terima' => 0.0, 'lunas' => 0.0, 'potong' => 0.0, 'outLate' => 0];
     foreach ($out as $o) {
         $p = $paid[(int)$o['id']] ?? [];
         $s['tagih'] += (float)$o['total'];
-        $s['terima'] += min((float)$o['total'], ($p['amount'] ?? 0) + ($p['pph'] ?? 0));
+        $s['terima'] += (float)($p['amount'] ?? 0);
+        $s['lunas'] += min((float)$o['total'], inv_settled($p));
+        $s['potong'] += (float)($p['pph'] ?? 0) + (float)($p['ppn'] ?? 0) + (float)($p['fee'] ?? 0);
         if (inv_state($o, $p)[0] === 'lewat') $s['outLate']++;
     }
-    $s['piutang'] = max(0, $s['tagih'] - $s['terima']);
+    $s['piutang'] = max(0, $s['tagih'] - $s['lunas']);
     $s['in'] = q_all("SELECT i.*, (SELECT COUNT(*) FROM tax_invoices t WHERE t.direction = 'in' AND (t.invoice_in_id = i.id OR (i.expense_id IS NOT NULL AND t.expense_id = i.expense_id))) fk
                       FROM invoices_in i WHERE i.project_id = ? ORDER BY i.inv_date DESC, i.id DESC", [$pid]);
     $s['vendor'] = array_sum(array_map(fn($r) => (float)$r['amount'], $s['in']));
@@ -383,7 +391,7 @@ function render_project_invoices(int $pid, bool $full = true): string
       <a class="pinv__box" href="<?= $lnk('keluar') ?>">
         <small><?= icon('receipt', 15) ?> Ditagih ke klien</small>
         <b><?= rupiah($s['tagih']) ?></b>
-        <span>Diterima <?= rupiah($s['terima'], true) ?></span>
+        <span>Diterima <?= rupiah($s['terima'], true) ?><?= $s['potong'] > 0 ? ' + dipotong klien ' . rupiah($s['potong'], true) : '' ?></span>
         <span class="<?= $s['piutang'] > 0 ? 'pinv__warn' : 'pinv__ok' ?>"><?= $s['piutang'] > 0 ? 'Sisa piutang ' . rupiah($s['piutang'], true) . ($s['outLate'] ? ' · ' . $s['outLate'] . ' lewat tempo' : '') : ($s['out'] ? 'Lunas semua' : 'Belum ada invoice') ?></span>
       </a>
       <a class="pinv__box" href="<?= $lnk('masuk') ?>">

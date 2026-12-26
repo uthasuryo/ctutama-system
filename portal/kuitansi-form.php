@@ -74,18 +74,25 @@ $money = fn($n) => (float)$n ? number_format((float)$n, 0, ',', '.') : '';
 $pre = ['from' => '', 'purpose' => '', 'method' => '', 'project' => 0, 'amount' => 0];
 if ($pay) {
     $bank = inv_bank($pay['bank_key']);
-    $paidBefore = (float)q_val('SELECT COALESCE(SUM(amount + pph),0) FROM invoice_out_payments WHERE invoice_id = ? AND (pay_date < ? OR (pay_date = ? AND id < ?))', [$pay['inv_id'], $pay['pay_date'], $pay['pay_date'], $pay['id']]);
-    $isFull = $paidBefore <= 0 && ((float)$pay['amount'] + (float)$pay['pph']) >= (float)$pay['inv_total'] - 1;
+    $paidBefore = (float)q_val('SELECT COALESCE(SUM(amount + pph + ppn_wapu + fee),0) FROM invoice_out_payments WHERE invoice_id = ? AND (pay_date < ? OR (pay_date = ? AND id < ?))', [$pay['inv_id'], $pay['pay_date'], $pay['pay_date'], $pay['id']]);
+    $gross = inv_settled($pay); // uang diterima + PPh + PPN dipungut + potongan lain
+    $cut = $gross - (float)$pay['amount'];
+    $isFull = $paidBefore <= 0 && $gross >= (float)$pay['inv_total'] - 1;
+    $cutTxt = implode(', ', array_filter([
+        (float)$pay['pph'] > 0 ? 'PPh dipotong klien ' . rupiah($pay['pph']) : '',
+        (float)$pay['ppn_wapu'] > 0 ? 'PPN dipungut klien ' . rupiah($pay['ppn_wapu']) : '',
+        (float)$pay['fee'] > 0 ? 'biaya transfer ' . rupiah($pay['fee']) : '',
+    ]));
     $pre = [
         'from'    => $pay['client_name'],
-        'purpose' => ($isFull ? 'Pembayaran' : ($paidBefore + (float)$pay['amount'] + (float)$pay['pph'] >= (float)$pay['inv_total'] - 1 ? 'Pelunasan' : 'Pembayaran sebagian')) . ' invoice ' . $pay['inv_no'] . ($pay['subject'] ? ' · ' . preg_replace('/^Tagihan\s+/i', '', $pay['subject']) : ''),
-        'method'  => ($bank ? 'Transfer ke ' . $bank['bank'] . ' ' . $bank['no'] : 'Transfer') . ((float)$pay['pph'] > 0 ? ' · PPh dipotong klien ' . rupiah($pay['pph']) : ''),
+        'purpose' => ($isFull ? 'Pembayaran' : ($paidBefore + $gross >= (float)$pay['inv_total'] - 1 ? 'Pelunasan' : 'Pembayaran sebagian')) . ' invoice ' . $pay['inv_no'] . ($pay['subject'] ? ' · ' . preg_replace('/^Tagihan\s+/i', '', $pay['subject']) : ''),
+        'method'  => ($bank ? 'Transfer ke ' . $bank['bank'] . ' ' . $bank['no'] : 'Transfer') . ($cutTxt ? ' · ' . $cutTxt : ''),
         'project' => (int)$pay['project_id'],
-        'amount'  => (float)$pay['amount'] + (float)$pay['pph'],
+        'amount'  => $gross,
     ];
 }
 $amt = $o('amount', $pre['amount']);
-$amtMode = $pay && (float)$pay['pph'] > 0 ? (abs((float)$amt - (float)$pay['amount']) < 1 ? 'net' : 'gross') : '';
+$amtMode = $pay && $cut > 0 ? (abs((float)$amt - (float)$pay['amount']) < 1 ? 'net' : 'gross') : '';
 
 $pageTitle = $rc ? 'Ubah kuitansi' : 'Buat kuitansi';
 $active = 'invoice';
@@ -109,10 +116,10 @@ require APP_ROOT . '/views/app_header.php';
   </div>
   <label class="f"><span>Telah terima dari</span><input name="received_from" required maxlength="150" value="<?= e($o('received_from', $pre['from'])) ?>" placeholder="mis. PT Pos Properti Indonesia"></label>
 
-  <?php if ($pay && (float)$pay['pph'] > 0): ?>
+  <?php if ($pay && $cut > 0): ?>
     <fieldset class="paymode rcamt" data-rcamt>
       <legend>Jumlah di kuitansi</legend>
-      <label class="radio"><input type="radio" name="amt_mode" value="gross" data-v="<?= (float)$pay['amount'] + (float)$pay['pph'] ?>" <?= $amtMode !== 'net' ? 'checked' : '' ?>><span><b>Termasuk PPh dipotong · <?= rupiah((float)$pay['amount'] + (float)$pay['pph']) ?></b><small>Uang diterima + bukti potong. Umum untuk klien BUMN/instansi.</small></span></label>
+      <label class="radio"><input type="radio" name="amt_mode" value="gross" data-v="<?= $gross ?>" <?= $amtMode !== 'net' ? 'checked' : '' ?>><span><b>Termasuk potongan klien · <?= rupiah($gross) ?></b><small>Uang diterima + <?= e($cutTxt) ?>. Umum untuk klien BUMN/instansi.</small></span></label>
       <label class="radio"><input type="radio" name="amt_mode" value="net" data-v="<?= (float)$pay['amount'] ?>" <?= $amtMode === 'net' ? 'checked' : '' ?>><span><b>Uang yang diterima saja · <?= rupiah($pay['amount']) ?></b><small>Hanya yang masuk ke rekening.</small></span></label>
     </fieldset>
   <?php endif; ?>
