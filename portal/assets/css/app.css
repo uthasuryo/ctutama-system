@@ -1405,7 +1405,8 @@ html.mp-lock .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
   html, body { background: #fff !important; height: auto !important; min-height: 0 !important; width: auto !important; }
   /* Tinggi minimal 100vh = tinggi layar (di HP lebih tinggi dari kertas) → memicu halaman kosong ke-2 */
   .shell, .main { display: block !important; min-height: 0 !important; height: auto !important; }
-  .side, .side__scrim, .top, .noprint, .flash, .alert, .toast, footer.foot, .dp-scrim, .dp-pop, .dd-scrim { display: none !important; }
+  .side, .side__scrim, .top, .noprint, .flash, .alert, .toast, footer.foot, .dp-scrim, .dp-pop, .dd-scrim, .bnav, .qa, .csel-pop, .cdlg { display: none !important; }
+  body { padding-bottom: 0 !important; }
   .main, .content, .wrap { margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; }
   .xpdoc { border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
   .xpdoc__head { padding-bottom: 8px; }
@@ -1814,3 +1815,222 @@ html.csel-lock { overflow: hidden; }
 .cost__ppn { grid-column: 1 / -1; font-size: .76rem; color: var(--good-ink); padding: 0 4px; font-variant-numeric: tabular-nums; }
 .mrow__ppn { font-size: .76rem; color: var(--good-ink); padding: 0 2px; font-variant-numeric: tabular-nums; }
 .costnote { margin: -4px 0 10px; }
+
+/* ===== Invoice & faktur ===== */
+.tag--good { background: var(--good-bg); color: var(--good-ink); }
+.tag--bad { background: var(--bad-bg); color: var(--bad-ink); }
+.kpis--3 { grid-template-columns: repeat(3, 1fr); }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table th.num { text-align: right; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; letter-spacing: .02em; }
+.pos { color: var(--good) !important; }
+.invtabs { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; scrollbar-width: none; }
+.invtabs a { white-space: nowrap; }
+.invtbl td { vertical-align: top; }
+.fkscan { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; font-size: .86rem; font-weight: 600; background: #F3F1EC; color: var(--ink); }
+.fkscan--ok { background: var(--good-bg); color: var(--good-ink); }
+.fkscan--warn { background: var(--bad-bg); color: var(--bad-ink); }
+.fkscan--busy { color: var(--muted); }
+.fkmasa { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 4px 6px; margin-top: 6px; border-bottom: 1px solid var(--line); font-size: .86rem; }
+.fkmasa span { color: var(--muted); font-weight: 600; }
+.fkcheck { border: 1.5px solid #F1D3B0; background: #FFFBF5; }
+.fkcheck .card__title { display: flex; align-items: center; gap: 8px; color: var(--bad-ink); }
+.fkcheck ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: .9rem; line-height: 1.5; }
+.rekap td { vertical-align: top; }
+
+/* Form invoice */
+.invcols { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.invform .card { margin-bottom: 16px; }
+.invform .card > .f, .invform .card > .fgrid { margin-top: 12px; }
+.invitems { display: grid; gap: 10px; }
+.invit { display: grid; grid-template-columns: minmax(0, 3fr) 76px 86px minmax(0, 1.6fr) minmax(0, 1.2fr) 34px; gap: 8px; align-items: end; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #FCFBF9; }
+.invit .f > span { font-size: .74rem; }
+.invit__sum { display: grid; gap: 4px; padding-bottom: 10px; text-align: right; }
+.invit__sum small { font-size: .74rem; font-weight: 700; color: var(--muted); }
+.invit__sum b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invit__x { margin-bottom: 6px; }
+.invit__x:disabled { opacity: .3; cursor: default; }
+.invtax { margin: 14px 0 4px; }
+.invtot { margin: 12px 0 0; display: grid; gap: 0; }
+.invtot > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: .9rem; }
+.invtot dt { color: var(--muted); font-weight: 600; }
+.invtot dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.invtot__grand { border-bottom: 0 !important; padding-top: 12px !important; font-size: 1.02rem !important; }
+.invtot__grand dt { color: var(--ink); font-weight: 800; }
+.invtot__grand dd { font-weight: 800; }
+.invbanks { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.invbanks legend { font-weight: 700; font-size: .82rem; margin-bottom: 8px; padding: 0; }
+.invbanks .radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; }
+.invbanks .radio:has(input:checked) { border-color: var(--good); background: var(--good-bg); }
+.invbanks .radio input { margin-top: 3px; accent-color: var(--good); }
+.invbanks .radio span { display: grid; gap: 2px; }
+.invbanks .radio small { color: var(--muted); }
+.invactions { position: sticky; bottom: 16px; }
+.invpays { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.invpays li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.invpays li > div { display: grid; gap: 2px; min-width: 0; }
+.invpays small { color: var(--muted); font-size: .78rem; }
+.invpayform .fgrid { margin-bottom: 12px; }
+.invpayform > .f { margin-bottom: 12px; }
+.invdanger { display: grid; gap: 8px; }
+.invdanger .danger { color: var(--red); }
+.invstat .card__head { margin-bottom: 0; }
+
+/* Dokumen invoice (A4) */
+.invpaper-wrap { overflow-x: auto; }
+.invdoc { position: relative; background: #fff; width: 100%; max-width: 794px; min-height: 1090px; margin: 0 auto; padding: 44px 48px 140px; border-radius: 6px; box-shadow: 0 1px 2px rgba(10,21,32,.06), 0 18px 40px -24px rgba(10,21,32,.35); color: #1d2a33; font-size: 13px; line-height: 1.5; overflow: hidden; }
+.invdoc__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 18px; border-bottom: 3px solid #29AAE3; }
+.invdoc__logo { width: 150px; height: auto; }
+.invdoc__title { text-align: right; }
+.invdoc__title h1 { margin: 0 0 8px; font-family: var(--display); font-size: 30px; letter-spacing: .12em; color: #14222D; }
+.invdoc__meta { margin-left: auto; border-collapse: collapse; font-size: 12.5px; }
+.invdoc__meta th { text-align: left; font-weight: 600; color: #66737D; padding: 1px 12px 1px 0; }
+.invdoc__meta td { text-align: right; font-weight: 700; padding: 1px 0; }
+.invdoc__parties { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 22px 0 8px; }
+.invdoc__parties small, .invdoc__words small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #998675; margin-bottom: 4px; }
+.invdoc__parties b { display: block; font-size: 14px; }
+.invdoc__parties p { margin: 2px 0 0; color: #44525C; }
+.invdoc__subject { margin: 14px 0 0; }
+.invdoc__items { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 12.5px; }
+.invdoc__items th { background: #14222D; color: #fff; font-weight: 700; text-align: left; padding: 8px 10px; font-size: 11.5px; letter-spacing: .03em; }
+.invdoc__items td { padding: 8px 10px; border-bottom: 1px solid #E6E2DC; vertical-align: top; }
+.invdoc__items .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.invdoc__items .c { text-align: center; width: 36px; }
+.invdoc__items tbody tr:nth-child(even) td { background: #FAF8F5; }
+.invdoc__bottom { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; margin-top: 18px; align-items: start; }
+.invdoc__words p { margin: 0 0 12px; color: #33414B; }
+.invdoc__tot { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.invdoc__tot th { text-align: left; font-weight: 600; color: #44525C; padding: 5px 0; }
+.invdoc__tot td { text-align: right; font-weight: 700; padding: 5px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.invdoc__tot tr.sub th, .invdoc__tot tr.sub td { color: #66737D; font-weight: 500; font-size: 11.5px; }
+.invdoc__tot tr.grand th, .invdoc__tot tr.grand td { border-top: 2px solid #14222D; padding-top: 9px; font-size: 15px; font-weight: 800; color: #14222D; }
+.invdoc__sign { margin: 34px 0 0 auto; width: 260px; text-align: center; }
+.invdoc__sign p { margin: 0; }
+.invdoc__space { height: 74px; }
+.invdoc__sign .u { text-decoration: underline; }
+.invdoc__foot { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: auto; }
+.invdoc.is-void > :not(.invdoc__void) { opacity: .55; }
+.invdoc__void { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-family: var(--display); font-size: 84px; font-weight: 700; letter-spacing: .1em; color: rgba(180, 83, 10, .28); border: 8px solid rgba(180, 83, 10, .28); padding: 6px 30px; pointer-events: none; }
+
+@media (max-width: 1100px) {
+  .invit { grid-template-columns: minmax(0, 1fr) 70px 80px; }
+  .invit__desc { grid-column: 1 / -1; }
+  .invit__price { grid-column: 1 / 2; }
+  .invit__sum { grid-column: 2 / 3; text-align: left; }
+  .invit__x { grid-column: 3 / 4; justify-self: end; }
+}
+@media (max-width: 960px) {
+  .invcols { grid-template-columns: 1fr; }
+  .kpis--3 { grid-template-columns: 1fr 1fr; }
+  .invactions { bottom: calc(var(--bnav-h, 64px) + 10px); }
+  .invdoc { padding: 26px 20px 90px; min-height: 0; font-size: 12px; }
+  .invdoc__head { flex-direction: column; }
+  .invdoc__title { text-align: left; }
+  .invdoc__meta { margin-left: 0; }
+  .invdoc__meta td { text-align: left; }
+  .invdoc__logo { width: 110px; }
+  .invdoc__parties, .invdoc__bottom { grid-template-columns: 1fr; gap: 14px; }
+  .invdoc__sign { margin-left: auto; margin-right: 0; }
+  .invdoc__items { font-size: 11px; table-layout: fixed; }
+  .invdoc__items th, .invdoc__items td { padding: 6px 4px; overflow-wrap: anywhere; }
+  .invdoc__items th { font-size: 10px; letter-spacing: 0; }
+  .invdoc__items .r { white-space: normal; overflow-wrap: normal; word-break: keep-all; }
+  .invdoc__items th:nth-child(1) { width: 26px; }
+  .invdoc__items th:nth-child(3) { width: 17%; }
+  .invdoc__items th:nth-child(4), .invdoc__items th:nth-child(5) { width: 24%; }
+  .invtbl thead { display: none; }
+  .invtbl tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 14px; border-bottom: 1px solid #F0EDE8; }
+  .invtbl td { display: block; padding: 0; border: 0; }
+  .invtbl td:nth-child(1) { grid-column: 1; }
+  .invtbl td:nth-child(6) { grid-column: 2; grid-row: 1; text-align: right; }
+  .invtbl td:nth-child(2), .invtbl td:nth-child(3) { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); }
+  .invtbl td:nth-child(2) br, .invtbl td:nth-child(3) br { display: none; }
+  .invtbl td:nth-child(2) small, .invtbl td:nth-child(3) small { margin-left: 6px; }
+  .invtbl td:nth-child(4) { grid-column: 1; text-align: left; }
+  .invtbl td:nth-child(5) { grid-column: 2; text-align: right; color: var(--muted); }
+  .rekap thead th:nth-child(5), .rekap td:nth-child(5) { display: none; }
+}
+
+@media print {
+  .invview { display: block !important; }
+  .invpaper-wrap { overflow: visible !important; }
+  body:has(.invdoc) { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* Halaman invoice: margin bawah lebar untuk footer kop yang menempel di dasar setiap halaman */
+  /* Margin halaman 0 → browser tidak mencetak tanggal, judul, dan alamat halaman. Jarak diatur oleh thead/tfoot yang berulang tiap halaman. */
+  @page invoice { size: A4 portrait; margin: 0; }
+  .invdoc { page: invoice; box-shadow: none !important; border-radius: 0 !important; max-width: none !important; width: 100% !important; min-height: 0 !important; padding: 0 !important; font-size: 10.5pt !important; overflow: visible !important; }
+  .invdoc__head { flex-direction: row !important; }
+  .invdoc__title { text-align: right !important; }
+  .invdoc__meta { margin-left: auto !important; }
+  .invdoc__meta td { text-align: right !important; }
+  .invdoc__logo { width: 38mm !important; }
+  .invdoc__parties { grid-template-columns: 1fr 1fr !important; }
+  .invdoc__bottom { grid-template-columns: minmax(0, 1fr) 75mm !important; }
+  .invdoc__items { font-size: 9.5pt !important; table-layout: auto !important; }
+  .invdoc__items th, .invdoc__items td { padding: 7px 8px !important; }
+  .invdoc__items .r { white-space: nowrap !important; }
+  .invdoc__items th:nth-child(n) { width: auto !important; }
+  .invdoc__items th:nth-child(1) { width: 9mm !important; }
+  .invdoc__items tr { break-inside: avoid; }
+  .invdoc__sign { break-inside: avoid; }
+  /* Footer kop menempel di dasar setiap halaman; ruang kosong di <tfoot> (berulang tiap halaman) menjaga isi tidak tertimpa */
+  .invdoc__foot { position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important; }
+  .invsheet { display: table !important; width: 100%; border-collapse: collapse; }
+  .invsheet > tbody { display: table-row-group !important; }
+  .invsheet > thead { display: table-header-group !important; }
+  .invsheet > tfoot { display: table-footer-group !important; }
+  .invsheet__top { height: 12mm; }
+  .invdoc__ref { display: block !important; position: fixed; right: 12mm; bottom: 26.5mm; font: 7.5pt/1 sans-serif; color: #8A949B; }
+  .invsheet > * > tr { display: table-row !important; }
+  .invsheet > * > tr > td { display: table-cell !important; padding: 0 12mm !important; }
+  .invsheet__space { height: 28mm; }
+}
+
+/* Nama hari di kolom tanggal disembunyikan bila kolomnya sempit (agar tidak menimpa tanggal) */
+.dp { container-type: inline-size; }
+@container (max-width: 230px) { .dp-day-name { display: none; } }
+
+/* Kerangka cetak invoice (di layar tampil biasa) */
+.invsheet, .invsheet > tbody, .invsheet > tbody > tr, .invsheet > tbody > tr > td { display: block; }
+.invsheet > tfoot, .invsheet > thead { display: none; }
+.invdoc__ref { display: none; }
+
+/* Invoice dengan banyak barang */
+.invdoc--dense .invdoc__items td { padding: 5px 10px; }
+.invdoc__items-count { margin: 6px 0 0; font-size: 11.5px; color: #66737D; text-align: right; }
+.invpaste { margin-top: 12px; display: grid; gap: 8px; }
+.invpaste textarea { width: 100%; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #FCFBF9; resize: vertical; }
+.invpaste__foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+.invpaste__foot .note { margin: 0 auto 0 0; }
+.invrinci-head { gap: 8px; flex-wrap: wrap; }
+@media print {
+  .invdoc__end { break-inside: avoid; }
+  .invdoc--dense .invdoc__items { font-size: 8.8pt !important; }
+  .invdoc--dense .invdoc__items th, .invdoc--dense .invdoc__items td { padding: 4px 7px !important; }
+  .invdoc__items thead { display: table-header-group; }
+}
+.row-gap { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+
+/* Pilihan cara mencatat pembayaran */
+.paymode { border: 0; padding: 0; margin: 10px 0 12px; display: grid; gap: 8px; }
+.paymode .radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; }
+.paymode .radio:has(input:checked) { border-color: var(--good); background: var(--good-bg); }
+.paymode .radio input { margin-top: 3px; accent-color: var(--good); }
+.paymode .radio span { display: grid; gap: 2px; }
+.paymode .radio small { color: var(--muted); font-size: .8rem; }
+#form-bayar .fkscan, .invpayform .fkscan { margin: 0 0 4px; }
+.invpayform [data-paymode-link] { margin-bottom: 12px; }
+
+/* Filter status (chip) */
+.chipbar { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
+.chipbar::-webkit-scrollbar { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 7px 12px 7px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font-size: .84rem; font-weight: 700; white-space: nowrap; text-decoration: none; }
+.chip b { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #F1EEE9; color: var(--muted); font-size: .76rem; text-align: center; }
+.chip:hover { border-color: #CFC8BD; }
+.chip.is-on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.chip.is-on b { background: rgba(255,255,255,.18); color: #fff; }
+.chip--bad:not(.is-on) b { background: var(--bad-bg); color: var(--bad-ink); }
+
+/* Tombol tambah baris di bawah daftar rincian */
+.invadd { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 10px; padding: 12px; border: 1.5px dashed #CFC8BD; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.invadd:hover { border-color: var(--good); color: var(--good); background: var(--good-bg); }

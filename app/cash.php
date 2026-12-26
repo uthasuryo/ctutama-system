@@ -15,7 +15,7 @@ const CASH_FUNDS    = ['rek1' => 'Rekening 1', 'rek2' => 'Rekening 2', 'tunai' =
 const CASH_START_YEAR = 2026;
 const CASH_TRASH_DAYS = 30;
 /** Halaman yang boleh dibuka peran Staf keuangan. */
-const STAF_PAGES = ['keuangan.php', 'akun.php', 'logout.php', 'unduh.php', '404.php'];
+const STAF_PAGES = ['keuangan.php', 'invoice.php', 'invoice-form.php', 'invoice-lihat.php', 'akun.php', 'logout.php', 'unduh.php', '404.php'];
 
 function setting(string $k, $default = null)
 {

@@ -12,7 +12,7 @@ $deny = function (): never {
     not_found();
 };
 // Staf keuangan hanya boleh mengunduh bukti transaksi (kas & bon)
-if ($me['role'] === 'staf' && !in_array($type, ['kas', 'bon'], true)) $deny();
+if ($me['role'] === 'staf' && !in_array($type, ['kas', 'bon', 'invin', 'faktur'], true)) $deny();
 
 if ($type === 'legal') {
     $doc = q_one('SELECT * FROM legal_documents WHERE id = ?', [$id]);
@@ -42,6 +42,14 @@ if ($type === 'bon') {
     if (!$ex) $deny();
     log_activity('unduh_bon', (string)$ex['id']);
     send_file(storage_file($ex['file_path']), $ex['original_name'], $ex['mime_type'], $inline);
+}
+
+if ($type === 'invin' || $type === 'faktur') {
+    if (!can_use_cash()) $deny(); // invoice vendor & faktur pajak: admin & staf keuangan
+    $row = q_one('SELECT * FROM ' . ($type === 'invin' ? 'invoices_in' : 'tax_invoices') . ' WHERE id = ? AND file_path IS NOT NULL', [$id]);
+    if (!$row) $deny();
+    log_activity($type === 'invin' ? 'unduh_invoice_masuk' : 'unduh_faktur', (string)$row['id']);
+    send_file(storage_file($row['file_path']), $row['original_name'], $row['mime_type'], $inline);
 }
 
 if ($type === 'thumb') {

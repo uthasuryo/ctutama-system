@@ -69,6 +69,7 @@ require APP_ROOT . '/cash.php';
 require APP_ROOT . '/actuals.php';
 require APP_ROOT . '/sessions.php';
 require APP_ROOT . '/totp.php';
+require APP_ROOT . '/invoice.php';
 if (is_file(APP_ROOT . '/version.php')) $GLOBALS['APP_VERSION'] = require APP_ROOT . '/version.php';
 
 function config(string $key, $default = null)

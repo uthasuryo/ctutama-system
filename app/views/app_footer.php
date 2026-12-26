@@ -8,7 +8,7 @@ $ctxP = (basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'proyek-detail.ph
 $qp = $ctxP ? '&proyek=' . (int)$ctxP['id'] : '';
 $bnav = match ($role) {
     'admin' => [['index.php', 'dashboard', 'Dasbor', 'home'], ['proyek.php', 'proyek', 'Proyek', 'folder'], '+', ['keuangan.php', 'keuangan', 'Kas', 'book'], 'menu'],
-    'staf' => [['keuangan.php', 'keuangan', 'Buku Kas', 'book'], '+', ['akun.php', 'akun', 'Akun', 'users']],
+    'staf' => [['keuangan.php', 'keuangan', 'Buku Kas', 'book'], '+', ['invoice.php', 'invoice', 'Invoice', 'receipt'], ['akun.php', 'akun', 'Akun', 'users']],
     default => [['index.php', 'dashboard', 'Dasbor', 'home'], ['investasi.php', 'investasi', 'Investasi', 'trend'], ['proyek.php', 'proyek', 'Proyek', 'folder'], 'menu'],
 };
 $qa = [];
@@ -17,6 +17,7 @@ if (in_array($role, ['admin', 'staf'], true)) {
         $ctxP && $role === 'admin' ? 'proyek-detail.php?id=' . (int)$ctxP['id'] . '&tab=biaya&baru=1#form-biaya' : 'keuangan.php?baru=1&tipe=proyek' . $qp . '#catat'];
     $qa[] = ['download', 'Uang masuk', $ctxP ? 'Pembayaran untuk proyek ini' : 'Termin klien, modal, dana investor', 'keuangan.php?baru=1&tipe=in' . $qp . '#catat'];
     $qa[] = ['wallet', 'Biaya kantor', 'Listrik, transport, ATK, sewa', 'keuangan.php?baru=1&tipe=ops#catat'];
+    $qa[] = ['qr', 'Faktur / invoice vendor', 'Unggah PDF, isian terbaca otomatis', 'invoice.php?tab=fmasuk&baru=1#form-faktur'];
     if ($role === 'admin') $qa[] = ['upload', 'Unggah dokumen proyek', $ctxP ? 'Ke ' . $ctxP['name'] : 'Pilih proyeknya dulu', $ctxP ? 'proyek-detail.php?id=' . (int)$ctxP['id'] . '&tab=dokumen' : 'proyek.php'];
 }
 ?>

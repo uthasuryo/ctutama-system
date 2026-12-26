@@ -292,6 +292,18 @@
     ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, () => zone.classList.remove('is-over')));
   });
 
+  // Pilihan cara mencatat (biaya baru / tautkan yang sudah ada / tidak dicatat)
+  document.querySelectorAll('[data-paymode]').forEach(fs => {
+    const form = fs.closest('form');
+    const sync = () => {
+      const v = fs.querySelector('input:checked')?.value;
+      form.querySelectorAll('[data-paymode-new]').forEach(el => { el.hidden = v !== 'new'; });
+      form.querySelectorAll('[data-paymode-link]').forEach(el => { el.hidden = v !== 'link'; });
+    };
+    fs.addEventListener('change', sync);
+    sync();
+  });
+
   // Input rupiah: format ribuan saat mengetik
   document.querySelectorAll('[data-rupiah]').forEach(inp => {
     const fmt = () => {

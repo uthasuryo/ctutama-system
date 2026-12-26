@@ -19,6 +19,7 @@ $groups = [
     ]],
     ['Keuangan', false, [
         ['keuangan.php', 'keuangan', 'Buku Kas', 'book', true],
+        ['invoice.php', 'invoice', 'Invoice & Faktur', 'receipt', true],
         ['pengeluaran.php', 'pengeluaran', 'Biaya Kantor', 'wallet', true],
         ['kalkulator.php', 'kalkulator', $me['role'] === 'admin' ? 'Rencana Margin' : 'Rincian Perhitungan', 'calc', false],
         ['pajak.php', 'pajak', 'Pajak Tahunan', 'chart', true],
@@ -36,7 +37,7 @@ $groups = [
     ]],
 ];
 // Staf keuangan: hanya Buku Kas
-if ($me['role'] === 'staf') $groups = [[null, false, [['keuangan.php', 'keuangan', 'Buku Kas', 'book', false]]]];
+if ($me['role'] === 'staf') $groups = [[null, false, [['keuangan.php', 'keuangan', 'Buku Kas', 'book', false], ['invoice.php', 'invoice', 'Invoice & Faktur', 'receipt', false]]]];
 // Investor: menunya sedikit, tanpa judul grup
 $showGroupTitles = $me['role'] === 'admin';
 ?><!DOCTYPE html>
@@ -45,7 +46,7 @@ $showGroupTitles = $me['role'] === 'admin';
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title><?= e(($pageTitle ?? 'Portal') . ' · Portal CTU') ?></title>
+<title><?= e($docTitle ?? (($pageTitle ?? 'Portal') . ' · Portal CTU')) ?></title>
 <link rel="icon" type="image/png" href="<?= asset('img/favicon.png') ?>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

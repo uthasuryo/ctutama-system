@@ -354,3 +354,126 @@ CREATE TABLE IF NOT EXISTS user_sessions (
   INDEX idx_sess_user (user_id, ended_at),
   CONSTRAINT fk_sess_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===== Invoice & faktur (v12) =====
+-- Invoice keluar dibuat dari template portal (nomor otomatis 001/INV/CTU/XII/2026).
+CREATE TABLE IF NOT EXISTS invoices_out (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  number         VARCHAR(60)  NOT NULL,
+  seq            INT UNSIGNED NOT NULL,
+  inv_year       SMALLINT UNSIGNED NOT NULL,
+  inv_date       DATE NOT NULL,
+  due_date       DATE NULL,
+  project_id     INT UNSIGNED NULL,
+  client_name    VARCHAR(150) NOT NULL,
+  client_address VARCHAR(255) NULL,
+  client_npwp    VARCHAR(30)  NULL,
+  subject        VARCHAR(255) NULL,
+  tax_mode       VARCHAR(10)  NOT NULL DEFAULT 'ppn',
+  discount       DECIMAL(18,2) NOT NULL DEFAULT 0,
+  subtotal       DECIMAL(18,2) NOT NULL DEFAULT 0,
+  dpp            DECIMAL(18,2) NOT NULL DEFAULT 0,
+  ppn            DECIMAL(18,2) NOT NULL DEFAULT 0,
+  total          DECIMAL(18,2) NOT NULL DEFAULT 0,
+  bank_key       VARCHAR(20)  NULL,
+  signer_name    VARCHAR(150) NULL,
+  signer_title   VARCHAR(100) NULL,
+  notes          TEXT NULL,
+  status         VARCHAR(10)  NOT NULL DEFAULT 'terbit',
+  created_by     INT UNSIGNED NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_invout_number (number),
+  INDEX idx_invout_year (inv_year, seq),
+  INDEX idx_invout_project (project_id),
+  CONSTRAINT fk_invout_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+  CONSTRAINT fk_invout_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS invoice_out_items (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  invoice_id  INT UNSIGNED NOT NULL,
+  sort        SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  description VARCHAR(255) NOT NULL,
+  qty         DECIMAL(14,2) NOT NULL DEFAULT 1,
+  unit        VARCHAR(30)  NULL,
+  price       DECIMAL(18,2) NOT NULL DEFAULT 0,
+  INDEX idx_invitem_inv (invoice_id, sort),
+  CONSTRAINT fk_invitem_inv FOREIGN KEY (invoice_id) REFERENCES invoices_out(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Pembayaran yang diterima atas invoice keluar (+ PPh yang dipotong klien)
+CREATE TABLE IF NOT EXISTS invoice_out_payments (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  invoice_id  INT UNSIGNED NOT NULL,
+  pay_date    DATE NOT NULL,
+  amount      DECIMAL(18,2) NOT NULL,
+  pph         DECIMAL(18,2) NOT NULL DEFAULT 0,
+  cash_tx_id  INT UNSIGNED NULL,
+  note        VARCHAR(255) NULL,
+  created_by  INT UNSIGNED NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_invpay_inv (invoice_id),
+  CONSTRAINT fk_invpay_inv FOREIGN KEY (invoice_id) REFERENCES invoices_out(id) ON DELETE CASCADE,
+  CONSTRAINT fk_invpay_cash FOREIGN KEY (cash_tx_id) REFERENCES cash_tx(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Invoice masuk (tagihan vendor). Saat dibayar bisa langsung dicatat sebagai biaya (expense_id).
+CREATE TABLE IF NOT EXISTS invoices_in (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  vendor         VARCHAR(150) NOT NULL,
+  number         VARCHAR(80)  NULL,
+  inv_date       DATE NOT NULL,
+  due_date       DATE NULL,
+  project_id     INT UNSIGNED NULL,
+  description    VARCHAR(255) NULL,
+  amount         DECIMAL(18,2) NOT NULL,
+  ppn_amount     DECIMAL(18,2) NOT NULL DEFAULT 0,
+  paid_date      DATE NULL,
+  expense_id     INT UNSIGNED NULL,
+  file_path      VARCHAR(255) NULL,
+  original_name  VARCHAR(255) NULL,
+  mime_type      VARCHAR(100) NULL,
+  file_size      INT UNSIGNED NULL,
+  created_by     INT UNSIGNED NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_invin_date (inv_date),
+  INDEX idx_invin_project (project_id),
+  CONSTRAINT fk_invin_project FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+  CONSTRAINT fk_invin_exp FOREIGN KEY (expense_id) REFERENCES expenses(id) ON DELETE SET NULL,
+  CONSTRAINT fk_invin_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Faktur pajak masukan (direction=in) & keluaran (direction=out)
+CREATE TABLE IF NOT EXISTS tax_invoices (
+  id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  direction      VARCHAR(3)   NOT NULL,
+  number         VARCHAR(40)  NOT NULL,
+  fdate          DATE NOT NULL,
+  party_name     VARCHAR(200) NOT NULL,
+  party_npwp     VARCHAR(30)  NULL,
+  dpp            DECIMAL(18,2) NOT NULL DEFAULT 0,
+  ppn            DECIMAL(18,2) NOT NULL DEFAULT 0,
+  masa           CHAR(7)      NOT NULL,
+  is_done        TINYINT(1)   NOT NULL DEFAULT 0,
+  fstatus        VARCHAR(20)  NULL,
+  doc_url        VARCHAR(255) NULL,
+  invoice_out_id INT UNSIGNED NULL,
+  invoice_in_id  INT UNSIGNED NULL,
+  expense_id     INT UNSIGNED NULL,
+  note           VARCHAR(255) NULL,
+  file_path      VARCHAR(255) NULL,
+  original_name  VARCHAR(255) NULL,
+  mime_type      VARCHAR(100) NULL,
+  file_size      INT UNSIGNED NULL,
+  created_by     INT UNSIGNED NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NULL ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_taxinv (direction, number),
+  INDEX idx_taxinv_masa (direction, masa),
+  CONSTRAINT fk_taxinv_out FOREIGN KEY (invoice_out_id) REFERENCES invoices_out(id) ON DELETE SET NULL,
+  CONSTRAINT fk_taxinv_in FOREIGN KEY (invoice_in_id) REFERENCES invoices_in(id) ON DELETE SET NULL,
+  CONSTRAINT fk_taxinv_exp FOREIGN KEY (expense_id) REFERENCES expenses(id) ON DELETE SET NULL,
+  CONSTRAINT fk_taxinv_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

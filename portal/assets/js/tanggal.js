@@ -296,6 +296,8 @@
     const p = { hidden: inp, text, wrap, icon, required, label, hint, day, after: null, afterLabel: '', presets: [] };
     pickers.push(p);
     setValue(p, fromIso(inp.value), true);
+    // Nilai diubah oleh skrip lain (mis. isi otomatis dari QR faktur) → perbarui teks yang tampil
+    inp.addEventListener('change', () => { const d = fromIso(inp.value); if (p.text.value !== show(d)) setValue(p, d, true); });
 
     text.addEventListener('click', () => open(p));
     icon.addEventListener('click', () => { if (cur === p) close(); else { open(p); if (!coarse) text.focus(); } });

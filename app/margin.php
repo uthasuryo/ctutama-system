@@ -197,7 +197,7 @@ function annual_normalize(array $in): array
 /** Buat tabel/kolom yang belum ada bila database dipasang dari versi lama. */
 function ensure_schema(): void
 {
-    if (!empty($_SESSION['_schema_v11'])) return;
+    if (!empty($_SESSION['_schema_v12'])) return;
     $need = ['project_calculations', 'security_events', 'media_optimized', 'project_albums', 'project_checklist', 'expenses', 'project_offers', 'project_interests'];
     $have = (int)q_val('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (' . implode(',', array_fill(0, count($need), '?')) . ')', $need);
     if ($have < count($need)) {
@@ -244,6 +244,12 @@ function ensure_schema(): void
         db()->exec('ALTER TABLE users ADD COLUMN totp_secret VARCHAR(64) NULL, ADD COLUMN totp_enabled_at DATETIME NULL, ADD COLUMN totp_last_step BIGINT NULL, ADD COLUMN totp_recovery TEXT NULL');
     }
     $_SESSION['_schema_v11'] = true;
+    // v12: invoice & faktur pajak
+    $pos = strpos($sql, '-- ===== Invoice & faktur (v12) =====');
+    if ($pos !== false && !q_val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'tax_invoices'")) {
+        db()->exec(substr($sql, $pos));
+    }
+    $_SESSION['_schema_v12'] = true;
 }
 
 /**
