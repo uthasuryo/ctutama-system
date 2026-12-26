@@ -2106,3 +2106,36 @@ html.csel-lock { overflow: hidden; }
 /* Invoice keluar: harga termasuk PPN */
 .invincl { margin-top: 12px; }
 .invit__excl { display: block; margin-top: 4px; font-size: .74rem; color: var(--good-ink); font-weight: 600; }
+/* Toggle PPN: pasangan invoice/bon & kunci faktur */
+.fakt__note { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: .78rem; color: var(--muted); line-height: 1.45; }
+.fakt__note svg { flex: none; margin-top: 2px; }
+.fakt--lock .switch { opacity: .7; cursor: not-allowed; }
+.fakt--lock input[readonly] { background: #F6F4F0; color: var(--muted); }
+/* Menunggu faktur */
+.tag--muted { background: #F1EEE9; color: var(--muted); }
+.awmis { display: flex; align-items: center; gap: 5px; margin-top: 3px; color: var(--bad-ink) !important; font-weight: 700; }
+/* Ringkasan invoice per proyek */
+.pinv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pinv__box { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; color: var(--ink); text-decoration: none; }
+.pinv__box:hover { border-color: #CFC8BD; }
+.pinv__box small { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.pinv__box b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.pinv__box span { font-size: .78rem; color: var(--muted); }
+.pinv__box .pinv__warn { color: var(--amber); font-weight: 700; }
+.pinv__box .pinv__ok { color: var(--green); font-weight: 700; }
+.pinv__lists { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.pinv__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.pinv__head h4 { margin: 0; font-size: .95rem; }
+.xrow--link { padding: 0; }
+.xrow--link > a { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 11px 4px; color: inherit; text-decoration: none; }
+.xrow--link > a:hover { background: #FAF8F5; }
+.pinvcard { margin-bottom: 16px; }
+.pinvcard > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 800; list-style: none; }
+.pinvcard > summary::-webkit-details-marker { display: none; }
+.pinvcard > summary .chev { margin-left: auto; transition: transform .2s; }
+.pinvcard[open] > summary .chev { transform: rotate(180deg); }
+.pinvcard[open] > summary { margin-bottom: 12px; }
+@media (max-width: 860px) {
+  .pinv { grid-template-columns: 1fr; }
+  .pinv__lists { grid-template-columns: 1fr; }
+}

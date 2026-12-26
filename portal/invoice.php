@@ -12,7 +12,9 @@ $year = (int)($_GET['tahun'] ?? date('Y'));
 if ($year < 2020 || $year > 2100) $year = (int)date('Y');
 $pf = (string)($_GET['proyek'] ?? '');
 $pf = $pf === '0' ? '0' : ((int)$pf > 0 ? (string)(int)$pf : '');
-$base = 'invoice.php?tab=' . $tab . '&tahun=' . $year . ($pf !== '' && in_array($tab, ['keluar', 'masuk'], true) ? '&proyek=' . $pf : '');
+$projTabs = ['keluar', 'masuk', 'fmasuk'];
+$lihat = $tab === 'fmasuk' && ($_GET['lihat'] ?? '') === 'tunggu' ? 'tunggu' : '';
+$base = 'invoice.php?tab=' . $tab . '&tahun=' . $year . ($pf !== '' && in_array($tab, $projTabs, true) ? '&proyek=' . $pf : '') . ($lihat ? '&lihat=' . $lihat : '');
 /** Syarat SQL filter proyek untuk alias tabel $a. */
 $projWhere = function (string $a) use ($pf): array {
     if ($pf === '') return ['', []];
@@ -58,8 +60,7 @@ if (is_post()) {
         [$f, $ferr] = $err ? [null, null] : store_fin_doc(request_files('file')[0] ?? null, 'invoices-in');
         if ($ferr) $err[] = 'File: ' . $ferr;
         if ($err) { flash('error', implode(' ', $err)); keep_old($_POST); redirect($back . '&' . ($ex ? 'edit=' . $ex['id'] : 'baru=1') . '#form-invin'); }
-        if ($ex && q_val("SELECT COUNT(*) FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?", [$ex['id']])) {
-            $fkPpn = (float)q_val("SELECT SUM(ppn) FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?", [$ex['id']]);
+        if ($ex && ($fkPpn = pair_faktur_ppn($ex['expense_id'] ? (int)$ex['expense_id'] : null, (int)$ex['id'])) !== null) {
             if (abs($fkPpn - $d['ppn_amount']) > 1) flash('info', 'PPN disamakan dengan faktur pajaknya: ' . rupiah($fkPpn) . '.');
             $d['ppn_amount'] = min($fkPpn, $d['amount']);
         }
@@ -72,6 +73,7 @@ if (is_post()) {
             if ($f && $ex['file_path']) delete_stored($ex['file_path']);
             log_activity('ubah_invoice_masuk', $d['vendor'] . ' · ' . rupiah($d['amount']));
             flash('success', 'Invoice masuk diperbarui.');
+            if ($msg = pair_sync_from_invin((int)$ex['id'], $ex)) flash('info', $msg);
         } else {
             q('INSERT INTO invoices_in (' . implode(',', array_keys($d)) . ', file_path, original_name, mime_type, file_size, created_by) VALUES (' . implode(',', array_fill(0, count($d) + 5, '?')) . ')',
               [...array_values($d), $f['path'] ?? null, $f['original'] ?? null, $f['mime'] ?? null, $f['size'] ?? null, $me['id']]);
@@ -110,6 +112,10 @@ if (is_post()) {
             sync_expense_faktur($expenseId);
         }
         q('UPDATE invoices_in SET paid_date = ?, expense_id = ? WHERE id = ?', [$date, $expenseId, $r['id']]);
+        if ($mode === 'link' && $expenseId && pair_faktur_ppn((int)$expenseId, (int)$r['id']) === null) {
+            $le = q_one('SELECT has_tax_invoice, ppn_amount FROM expenses WHERE id = ?', [$expenseId]);
+            if ($le && abs(pair_ppn_exp($le) - (float)$r['ppn_amount']) >= 1) flash('info', 'PPN di invoice (' . rupiah($r['ppn_amount']) . ') dan di bon (' . rupiah(pair_ppn_exp($le)) . ') berbeda. Samakan di tab Faktur masukan › Menunggu faktur.');
+        }
         log_activity('bayar_invoice_masuk', $r['vendor'] . ' · ' . rupiah($r['amount']));
         flash('success', 'Invoice ' . $r['vendor'] . ' ditandai lunas' . match (true) {
             (bool)$r['expense_id'] => '.',
@@ -131,6 +137,40 @@ if (is_post()) {
             if ($r['file_path']) delete_stored($r['file_path']);
             log_activity('hapus_invoice_masuk', $r['vendor'] . ' · ' . rupiah($r['amount']));
             flash('success', 'Invoice masuk dihapus' . ($r['expense_id'] ? '. Biaya yang sudah tercatat tetap ada di Buku Kas.' : '.'));
+        }
+        redirect($back);
+    }
+
+    /* ---------- Menunggu faktur: samakan PPN / tidak ada faktur ---------- */
+    if ($action === 'pair_fix' || $action === 'no_faktur') {
+        $inv = (int)input('inv') ? q_one('SELECT * FROM invoices_in WHERE id = ?', [(int)input('inv')]) : null;
+        $exp = $inv && $inv['expense_id'] ? q_one('SELECT * FROM expenses WHERE id = ?', [$inv['expense_id']])
+             : ((int)input('exp') && !$inv ? q_one('SELECT * FROM expenses WHERE id = ?', [(int)input('exp')]) : null);
+        if (!$inv && !$exp) redirect($back);
+        if (pair_faktur_ppn($exp ? (int)$exp['id'] : null, $inv ? (int)$inv['id'] : null) !== null) {
+            flash('error', 'Sudah ada faktur pajaknya, jadi PPN mengikuti faktur.');
+            redirect($back);
+        }
+        $name = $inv ? pair_label_inv($inv) : pair_label_exp($exp);
+        if ($action === 'no_faktur') {
+            if ($inv) q('UPDATE invoices_in SET ppn_amount = 0 WHERE id = ?', [$inv['id']]);
+            if ($exp) q('UPDATE expenses SET has_tax_invoice = 0, ppn_amount = 0 WHERE id = ?', [$exp['id']]);
+            log_activity('tanpa_faktur', $name);
+            flash('success', 'PPN di ' . $name . ($inv && $exp ? ' dan bonnya' : '') . ' dimatikan. Biaya tetap tercatat penuh tanpa PPN masukan.');
+            redirect($back);
+        }
+        if ($inv && $exp) {
+            if (input('side') === 'exp') {
+                $on = (bool)$exp['has_tax_invoice'];
+                $new = !$on ? 0.0 : (abs((float)$inv['amount'] - (float)$exp['amount']) < 1 ? (float)$exp['ppn_amount'] : ppn_included((float)$inv['amount']));
+                q('UPDATE invoices_in SET ppn_amount = ? WHERE id = ?', [$new, $inv['id']]);
+            } else {
+                $on = (float)$inv['ppn_amount'] > 0;
+                $new = !$on ? 0.0 : (abs((float)$inv['amount'] - (float)$exp['amount']) < 1 ? (float)$inv['ppn_amount'] : ppn_included((float)$exp['amount']));
+                q('UPDATE expenses SET has_tax_invoice = ?, ppn_amount = ? WHERE id = ?', [$on ? 1 : 0, $new, $exp['id']]);
+            }
+            log_activity('samakan_ppn', $name);
+            flash('success', 'PPN ' . $name . ' dan bonnya sudah disamakan.');
         }
         redirect($back);
     }
@@ -193,6 +233,11 @@ if (is_post()) {
             // PPN invoice masuk mengikuti total faktur yang menaut kepadanya
             foreach (array_unique(array_filter([$d['invoice_in_id'], $ex['invoice_in_id'] ?? null])) as $iid) {
                 q("UPDATE invoices_in SET ppn_amount = (SELECT COALESCE(SUM(ppn),0) FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?) WHERE id = ? AND EXISTS (SELECT 1 FROM tax_invoices WHERE direction = 'in' AND invoice_in_id = ?)", [$iid, $iid, $iid]);
+            }
+            // Faktur hanya menaut ke bon → invoice masuk pasangan bon itu ikut
+            if ($d['expense_id'] && ($pi = q_one('SELECT id FROM invoices_in WHERE expense_id = ? LIMIT 1', [$d['expense_id']]))) {
+                $fk = pair_faktur_ppn((int)$d['expense_id'], (int)$pi['id']);
+                if ($fk !== null) pair_apply_faktur((int)$d['expense_id'], (int)$pi['id'], $fk);
             }
         }
         log_activity($ex ? 'ubah_faktur' : 'tambah_faktur', ($dir === 'in' ? 'Masukan ' : 'Keluaran ') . $d['number'] . ' · PPN ' . rupiah($d['ppn']));
@@ -266,22 +311,31 @@ require APP_ROOT . '/views/app_header.php';
 <div class="toolbar">
   <label class="pickproj pickproj--year"><?= icon('clock', 18) ?>
     <select class="select" data-nav aria-label="Tahun">
-      <?php foreach ($years as $y): ?><option value="?tab=<?= $tab ?>&amp;tahun=<?= $y ?><?= $pf !== '' && in_array($tab, ['keluar', 'masuk'], true) ? '&amp;proyek=' . $pf : '' ?>" <?= $y === $year ? 'selected' : '' ?>>Tahun <?= $y ?></option><?php endforeach; ?>
+      <?php foreach ($years as $y): ?><option value="?tab=<?= $tab ?>&amp;tahun=<?= $y ?><?= $pf !== '' && in_array($tab, $projTabs, true) ? '&amp;proyek=' . $pf : '' ?><?= $lihat ? '&amp;lihat=' . $lihat : '' ?>" <?= $y === $year ? 'selected' : '' ?>>Tahun <?= $y ?></option><?php endforeach; ?>
     </select>
   </label>
-  <?php if ($tab === 'keluar' || $tab === 'masuk'):
-    // Proyek yang punya invoice (keluar/masuk) di tahun ini, beserta jumlahnya
-    $pOpts = $tab === 'keluar'
+  <?php if (in_array($tab, $projTabs, true)):
+    // Proyek yang punya invoice / faktur di tahun ini, beserta jumlahnya
+    if ($tab === 'fmasuk') {
+        if ($lihat) {
+            $pc = [];
+            foreach (awaiting_faktur('') as $a) { $k = $a['project_id'] === null ? null : (int)$a['project_id']; $pc[$k ?? 'x']['id'] = $k; $pc[$k ?? 'x']['name'] = $a['project']; $pc[$k ?? 'x']['n'] = ($pc[$k ?? 'x']['n'] ?? 0) + 1; }
+            $pOpts = array_values($pc);
+            usort($pOpts, fn($a, $b) => [$a['id'] === null, (string)$a['name']] <=> [$b['id'] === null, (string)$b['name']]);
+        } else {
+            $pOpts = q_all("SELECT x.pid id, p.name, COUNT(*) n FROM (SELECT COALESCE(e.project_id, ii.project_id) pid FROM tax_invoices t LEFT JOIN expenses e ON e.id = t.expense_id LEFT JOIN invoices_in ii ON ii.id = t.invoice_in_id WHERE t.direction = 'in' AND LEFT(t.masa, 4) = ?) x LEFT JOIN projects p ON p.id = x.pid GROUP BY x.pid, p.name ORDER BY p.name IS NULL, p.name", [(string)$year]);
+        }
+    } else $pOpts = $tab === 'keluar'
         ? q_all("SELECT i.project_id id, p.name, p.status, COUNT(*) n FROM invoices_out i LEFT JOIN projects p ON p.id = i.project_id WHERE i.inv_year = ? GROUP BY i.project_id, p.name, p.status ORDER BY p.name IS NULL, p.name", [$year])
         : q_all("SELECT i.project_id id, p.name, p.status, COUNT(*) n FROM invoices_in i LEFT JOIN projects p ON p.id = i.project_id WHERE YEAR(i.inv_date) = ? OR (i.paid_date IS NULL AND YEAR(i.inv_date) < ?) GROUP BY i.project_id, p.name, p.status ORDER BY p.name IS NULL, p.name", [$year, $year]);
-    $fq = $tab === 'keluar' && !empty($_GET['f']) && in_array($_GET['f'], ['belum', 'lunas', 'lewat'], true) ? '&amp;f=' . $_GET['f'] : '';
+    $fq = $tab === 'keluar' && !empty($_GET['f']) && in_array($_GET['f'], ['belum', 'lunas', 'lewat'], true) ? '&amp;f=' . $_GET['f'] : ($lihat ? '&amp;lihat=' . $lihat : '');
     $pUrl = fn($v) => '?tab=' . $tab . '&amp;tahun=' . $year . ($v !== '' ? '&amp;proyek=' . $v : '') . $fq;
     $total = array_sum(array_column($pOpts, 'n')); ?>
   <label class="pickproj pickproj--wide"><?= icon('folder', 18) ?>
     <select class="select" data-nav data-search aria-label="Saring proyek">
       <option value="<?= $pUrl('') ?>" <?= $pf === '' ? 'selected' : '' ?> data-badge="<?= $total ?>">Semua proyek</option>
       <?php foreach ($pOpts as $o): $v = $o['id'] === null ? '0' : (string)(int)$o['id']; ?>
-        <option value="<?= $pUrl($v) ?>" <?= $pf === $v ? 'selected' : '' ?> data-badge="<?= (int)$o['n'] ?>"><?= $o['id'] === null ? ($tab === 'keluar' ? 'Tanpa proyek' : 'Biaya kantor (tanpa proyek)') : e($o['name']) ?></option>
+        <option value="<?= $pUrl($v) ?>" <?= $pf === $v ? 'selected' : '' ?> data-badge="<?= (int)$o['n'] ?>"><?= $o['id'] === null ? ($tab === 'keluar' ? 'Tanpa proyek' : 'Biaya kantor / tanpa proyek') : e($o['name']) ?></option>
       <?php endforeach; ?>
       <?php if ($pf !== '' && !in_array($pf, array_map(fn($o) => $o['id'] === null ? '0' : (string)(int)$o['id'], $pOpts), true)): ?>
         <option value="<?= $pUrl($pf) ?>" selected data-badge="0"><?= $pf === '0' ? 'Tanpa proyek' : e((string)q_val('SELECT name FROM projects WHERE id = ?', [(int)$pf])) ?></option>
@@ -295,6 +349,13 @@ require APP_ROOT . '/views/app_header.php';
   <?php if ($tab === 'masuk'): ?><button type="button" class="btn btn--primary" data-toggle="form-invin"><?= icon('plus', 17) ?> Catat invoice masuk</button><?php endif; ?>
   <?php if ($tab === 'fmasuk' || $tab === 'fkeluar'): ?><button type="button" class="btn btn--primary" data-toggle="form-faktur"><?= icon('qr', 17) ?> Unggah faktur</button><?php endif; ?>
 </div>
+<?php endif; ?>
+
+<?php if ((int)$pf > 0 && in_array($tab, $projTabs, true) && ($pfRow = q_one('SELECT id, name FROM projects WHERE id = ?', [(int)$pf]))): ?>
+<details class="card pinvcard" open>
+  <summary><?= icon('folder', 17) ?> Ringkasan proyek <?= e($pfRow['name']) ?> <small class="muted">· semua tahun</small><span class="chev"><?= icon('chevron-down', 18) ?></span></summary>
+  <?= render_project_invoices((int)$pfRow['id'], false) ?>
+</details>
 <?php endif; ?>
 
 <?php
@@ -480,10 +541,8 @@ elseif ($tab === 'masuk'):
     <label class="f"><span>Total tagihan (Rp)</span><input name="amount" required inputmode="numeric" data-rupiah data-amount value="<?= e($money($v('amount'))) ?>" placeholder="sesuai invoice, termasuk PPN"></label>
   </div>
   <?php $hasPpn = old('has_ppn', null) !== null ? (bool)old('has_ppn') : (float)($edit['ppn_amount'] ?? 0) > 0; ?>
-  <div class="fakt">
-    <label class="switch"><input type="checkbox" name="has_ppn" value="1" data-faktur <?= $hasPpn ? 'checked' : '' ?>><i></i><span>Ada PPN / faktur pajak dari vendor PKP</span></label>
-    <label class="f fakt__ppn" <?= $hasPpn ? '' : 'hidden' ?>><span>PPN di dalam total (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($hasPpn ? $money($v('ppn_amount')) : '') ?>" placeholder="otomatis 11/111 dari total"></label>
-  </div>
+  <?= render_faktur_toggle($hasPpn, $v('ppn_amount'), pair_info_for_invin($edit ?: null),
+        ['name' => 'has_ppn', 'label' => 'Ada PPN / faktur pajak dari vendor PKP', 'ppnLabel' => 'PPN di dalam total (Rp)', 'hint' => 'otomatis 11/111 dari total']) ?>
   <label class="f"><span>Proyek</span>
     <select name="project_id" data-search><option value="">— Biaya kantor (tidak terkait proyek) —</option>
       <?php foreach ($projects as $p): ?><option value="<?= (int)$p['id'] ?>" <?= (int)$v('project_id') === (int)$p['id'] ? 'selected' : '' ?>><?= e($p['name']) ?></option><?php endforeach; ?>
@@ -561,7 +620,12 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
                    LEFT JOIN invoices_out io ON io.id = t.invoice_out_id
                    LEFT JOIN invoices_in ii ON ii.id = t.invoice_in_id
                    LEFT JOIN expenses e ON e.id = t.expense_id
-                   WHERE t.direction = ? AND LEFT(t.masa, 4) = ? ORDER BY t.masa DESC, t.fdate DESC, t.id DESC", [$dir, (string)$year]);
+                   WHERE t.direction = ? AND LEFT(t.masa, 4) = ?"
+                   . ($dir === 'in' && $pf === '0' ? ' AND e.project_id IS NULL AND ii.project_id IS NULL' : '')
+                   . ($dir === 'in' && (int)$pf > 0 ? ' AND COALESCE(e.project_id, ii.project_id) = ' . (int)$pf : '')
+                   . " ORDER BY t.masa DESC, t.fdate DESC, t.id DESC", [$dir, (string)$year]);
+    $await = $dir === 'in' ? awaiting_faktur($pf) : [];
+    $pfName = $pf === '' ? '' : ($pf === '0' ? 'biaya kantor / tanpa proyek' : (string)q_val('SELECT name FROM projects WHERE id = ?', [(int)$pf]));
     $tot = ['dpp' => array_sum(array_column($rows, 'dpp')), 'ppn' => array_sum(array_column($rows, 'ppn'))];
     $v = fn($k, $d = '') => old($k, $edit[$k] ?? $d);
     $preInvIn = (int)($_GET['invin'] ?? 0);
@@ -633,8 +697,60 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
   </div>
 </form>
 
+<?php if ($dir === 'in'):
+  $vUrl = fn($l) => '?tab=fmasuk&amp;tahun=' . $year . ($pf !== '' ? '&amp;proyek=' . $pf : '') . ($l ? '&amp;lihat=' . $l : ''); ?>
+<nav class="chipbar" aria-label="Tampilan faktur masukan">
+  <a href="<?= $vUrl('') ?>" class="chip<?= !$lihat ? ' is-on' : '' ?>"<?= !$lihat ? ' aria-current="true"' : '' ?>>Sudah masuk <b><?= count($rows) ?></b></a>
+  <a href="<?= $vUrl('tunggu') ?>" class="chip<?= $lihat ? ' is-on' : '' ?><?= $await ? ' chip--bad' : '' ?>"<?= $lihat ? ' aria-current="true"' : '' ?>>Menunggu faktur <b><?= count($await) ?></b></a>
+</nav>
+<?php endif; ?>
+
+<?php if ($lihat):
+  $awPpn = array_sum(array_column($await, 'ppn'));
+  $nMis = count(array_filter($await, fn($a) => $a['mismatch'])); ?>
 <section class="card">
-  <div class="card__head"><h3>Faktur <?= $dir === 'in' ? 'masukan' : 'keluaran' ?> <?= $year ?> <span class="count"><?= count($rows) ?></span></h3><b>PPN <?= rupiah($tot['ppn']) ?></b></div>
+  <div class="card__head"><h3>Menunggu faktur dari vendor <span class="count"><?= count($await) ?></span><?php if ($pfName): ?> <span class="muted">· <?= e($pfName) ?></span><?php endif; ?></h3><b>±PPN <?= rupiah($awPpn) ?></b></div>
+  <p class="note">Invoice masuk dan bon yang PPN-nya menyala tapi faktur pajaknya belum diinput (semua tahun). Hubungi vendornya untuk minta faktur atas NPWP CTU. Sampai faktur masuk, PPN di perhitungan proyek masih perkiraan.<?php if ($nMis): ?> <b><?= $nMis ?> pasangan PPN-nya berbeda</b> antara invoice dan bon. Samakan lewat menu ⋯.<?php endif; ?></p>
+  <?php if (!$await): ?>
+    <div class="empty"><?= icon('check', 40) ?><p>Tidak ada yang menunggu. Semua invoice dan bon ber-PPN<?= $pfName ? ' di ' . e($pfName) : '' ?> sudah punya faktur pajaknya.</p></div>
+  <?php else: ?>
+  <ul class="xlist">
+    <?php foreach ($await as $a): $ts = strtotime($a['date']); ?>
+      <li class="xrow">
+        <span class="xrow__date"><b><?= date('j', $ts) ?></b><small><?= $bulan[(int)date('n', $ts)] ?> <?= date('y', $ts) ?></small></span>
+        <div class="xrow__main">
+          <b><?= e($a['vendor']) ?><?= $a['number'] ? ' <span class="muted mono">' . e($a['number']) . '</span>' : '' ?></b>
+          <small><?= $a['kind'] === 'inv' ? 'Invoice masuk' . ($a['exp'] ? ' + bon' : '') : 'Bon biaya' ?> · <?= $a['project'] ? e($a['project']) : 'Biaya kantor' ?> · total <?= rupiah($a['amount']) ?></small>
+          <?php if ($a['mismatch']): ?><small class="awmis"><?= icon('alert', 13) ?> PPN beda: invoice <?= rupiah($a['ppnInv']) ?> · bon <?= rupiah($a['ppnExp']) ?></small><?php endif; ?>
+        </div>
+        <div class="xrow__amt">
+          <b><?= rupiah($a['ppn']) ?></b>
+          <small><span class="tag <?= $a['days'] >= 30 ? 'tag--bad' : ($a['days'] >= 14 ? 'tag--warn' : 'tag--muted') ?>"><?= $a['days'] === 0 ? 'hari ini' : $a['days'] . ' hari' ?></span></small>
+        </div>
+        <details class="dd">
+          <summary class="iconbtn" aria-label="Opsi"><?= icon('dots', 18) ?></summary>
+          <div class="dd__menu">
+            <a class="dd__item" href="<?= url('invoice.php?tab=fmasuk&tahun=' . date('Y') . '&baru=1' . ($a['inv'] ? '&invin=' . $a['inv'] : '') . ($a['exp'] ? '&bon=' . $a['exp'] : '')) ?>#form-faktur"><?= icon('qr', 16) ?> Input fakturnya</a>
+            <?php if ($a['inv']): ?><a class="dd__item" href="<?= url('invoice.php?tab=masuk&tahun=' . date('Y', $ts) . '&edit=' . $a['inv']) ?>#form-invin"><?= icon('edit', 16) ?> Buka invoice</a><?php endif; ?>
+            <?php if ($a['exp']): ?><a class="dd__item" href="<?= url('keuangan.php?edit=exp-' . $a['exp']) ?>"><?= icon('edit', 16) ?> Buka bon</a><?php endif; ?>
+            <?php if ($a['mismatch']): foreach (['inv' => 'Pakai PPN invoice (' . rupiah($a['ppnInv']) . ')', 'exp' => 'Pakai PPN bon (' . rupiah((float)$a['ppnExp']) . ')'] as $side => $lbl): ?>
+              <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="pair_fix"><input type="hidden" name="side" value="<?= $side ?>"><input type="hidden" name="inv" value="<?= (int)$a['inv'] ?>"><input type="hidden" name="back" value="<?= e($base) ?>">
+                <button class="dd__item"><?= icon('check', 16) ?> <?= e($lbl) ?></button></form>
+            <?php endforeach; endif; ?>
+            <form method="post" data-confirm="Vendor tidak menerbitkan faktur untuk <?= e($a['vendor']) ?>?&#10;&#10;PPN di <?= $a['kind'] === 'inv' && $a['exp'] ? 'invoice dan bonnya' : ($a['kind'] === 'inv' ? 'invoice ini' : 'bon ini') ?> dimatikan, jadi seluruh nilai dihitung sebagai biaya tanpa PPN masukan.">
+              <?= csrf_field() ?><input type="hidden" name="action" value="no_faktur"><input type="hidden" name="inv" value="<?= (int)$a['inv'] ?>"><input type="hidden" name="exp" value="<?= (int)$a['exp'] ?>"><input type="hidden" name="back" value="<?= e($base) ?>">
+              <button class="dd__item dd__item--danger"><?= icon('x', 16) ?> Vendor tidak menerbitkan faktur</button>
+            </form>
+          </div>
+        </details>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+</section>
+<?php else: ?>
+<section class="card">
+  <div class="card__head"><h3>Faktur <?= $dir === 'in' ? 'masukan' : 'keluaran' ?> <?= $year ?> <span class="count"><?= count($rows) ?></span><?php if (!empty($pfName)): ?> <span class="muted">· <?= e($pfName) ?></span><?php endif; ?></h3><b>PPN <?= rupiah($tot['ppn']) ?></b></div>
   <?php if (!$rows): ?>
     <div class="empty"><?= icon('qr', 40) ?><p><?= $dir === 'in' ? 'Belum ada faktur masukan. Unggah PDF faktur dari vendor; isiannya terbaca otomatis dari QR.' : 'Belum ada faktur keluaran. Unggah PDF faktur yang CTU terbitkan di Coretax lalu tautkan ke invoicenya.' ?></p></div>
   <?php else:
@@ -682,6 +798,7 @@ elseif ($tab === 'fmasuk' || $tab === 'fkeluar'):
     </ul>
   <?php endforeach; endif; ?>
 </section>
+<?php endif; ?>
 
 <?php
 /* ======================================================= REKAP PPN */

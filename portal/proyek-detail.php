@@ -10,7 +10,7 @@ if (!$p || !can_view_project($id)) {
     redirect('proyek.php');
 }
 $hist = !empty($p['is_history']); // riwayat pengalaman: tanpa checklist, perhitungan, biaya, penawaran
-$tabs = ['ringkasan' => 'Ringkasan', 'dokumen' => 'Dokumen', 'foto' => 'Foto'] + ($admin && !$hist ? ['biaya' => 'Biaya'] : []);
+$tabs = ['ringkasan' => 'Ringkasan', 'dokumen' => 'Dokumen', 'foto' => 'Foto'] + ($admin && !$hist ? ['biaya' => 'Biaya', 'invoice' => 'Invoice'] : []);
 $tab = isset($tabs[$_GET['tab'] ?? '']) ? $_GET['tab'] : 'ringkasan';
 $self = fn(string $t = 'ringkasan', string $hash = '') => 'proyek-detail.php?id=' . $id . '&tab=' . $t . ($hash ? '#' . $hash : '');
 
@@ -506,6 +506,12 @@ if ($tab === 'ringkasan' && $calc && !$hist) require APP_ROOT . '/views/finance_
         </form>
         <p class="legend"><?= icon('users', 13) ?> terlihat investor &nbsp;·&nbsp; <?= icon('lock', 13) ?> hanya internal</p>
       <?php endif; ?>
+    </section>
+
+<?php elseif ($tab === 'invoice'): /* ======================= INVOICE ======================= */ ?>
+    <section class="card">
+      <div class="card__head"><h3>Invoice &amp; faktur proyek</h3><a class="btn btn--ghost btn--sm" href="<?= url('invoice.php?tab=keluar&proyek=' . $id) ?>"><?= icon('link', 15) ?> Buka di menu Invoice</a></div>
+      <?= render_project_invoices($id, true) ?>
     </section>
 
 <?php elseif ($tab === 'biaya'): /* ======================= BIAYA ======================= */

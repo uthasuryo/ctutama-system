@@ -342,10 +342,12 @@ $curDir = $curType === 'in' ? 'in' : 'out';
     </div>
     <?php endif; ?>
   </div>
-  <div class="fakt" data-type="proyek ops">
-    <label class="switch"><input type="checkbox" name="has_tax_invoice" value="1" data-faktur <?= $v('has_tax_invoice') ? 'checked' : '' ?>><i></i><span>Ada faktur pajak dari vendor PKP</span></label>
-    <label class="f fakt__ppn" <?= $v('has_tax_invoice') ? '' : 'hidden' ?>><span>PPN di faktur (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($v('has_tax_invoice') && (float)str_replace(['.', ','], ['', '.'], (string)$v('ppn_amount')) > 0 ? $money($v('ppn_amount')) : '') ?>" placeholder="otomatis 11/111 dari nominal"></label>
-  </div>
+  <?= render_faktur_toggle(
+      (bool)$v('has_tax_invoice'),
+      $v('ppn_amount'),
+      $edit && $edit['_kind'] === 'expense' ? pair_info_for_expense($edit) : null,
+      ['name' => 'has_tax_invoice', 'label' => 'Ada faktur pajak dari vendor PKP', 'ppnLabel' => 'PPN di faktur (Rp)', 'hint' => 'otomatis 11/111 dari nominal', 'attr' => 'data-type="proyek ops"']
+  ) ?>
   <label class="drop drop--sm" data-drop>
     <input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment">
     <?= icon('image', 20) ?><b data-drop-label><?= !empty($edit['file_path']) ? 'Ganti bukti (opsional)' : 'Foto bukti: bon, kuitansi, bukti transfer (opsional)' ?></b><small>Bisa langsung memotret dari HP · foto otomatis dikompres</small>

@@ -81,6 +81,8 @@ function save_expense_from_post(?int $projectId, ?array $existing): array
             delete_stored($existing['file_path']);
             delete_thumb($existing['file_path']);
         }
+        // Invoice masuk pasangannya ikut (atau PPN tetap mengikuti faktur pajak)
+        if ($msg = pair_sync_from_expense((int)$existing['id'], $existing)) flash('info', $msg);
         return [(int)$existing['id'], []];
     }
     q('INSERT INTO expenses (project_id, ' . implode(', ', array_keys($data)) . ', file_path, original_name, mime_type, file_size, created_by)
@@ -112,6 +114,34 @@ function expense_totals(array $rows): array
     return $t;
 }
 
+/**
+ * Toggle faktur + kolom PPN (bon & invoice masuk).
+ * $pair: ['label' => pasangan atau null, 'faktur' => PPN faktur atau null] — faktur ada → terkunci.
+ */
+function render_faktur_toggle(bool $on, $ppn, ?array $pair, array $o): string
+{
+    // Nilai dari database ("110000.00") atau dari isian lama ("110.000")
+    $ppn = is_numeric($ppn) && preg_match('/^-?\d+(\.\d{1,2})?$/', (string)$ppn) ? (float)$ppn : (float)(parse_rupiah((string)$ppn) ?? 0);
+    $money = fn($n) => number_format((float)$n, 0, ',', '.');
+    $fk = $pair['faktur'] ?? null;
+    ob_start();
+    if ($fk !== null): ?>
+      <div class="fakt fakt--lock" <?= $o['attr'] ?? '' ?>>
+        <input type="hidden" name="<?= e($o['name']) ?>" value="1">
+        <label class="switch"><input type="checkbox" checked disabled><i></i><span><?= e($o['label']) ?></span></label>
+        <label class="f fakt__ppn"><span><?= e($o['ppnLabel']) ?></span><input name="ppn_amount" readonly value="<?= e($money($fk)) ?>"></label>
+        <p class="fakt__note"><?= icon('lock', 13) ?> Mengikuti faktur pajak yang sudah diinput<?= !empty($pair['label']) ? ', sama dengan ' . e($pair['label']) : '' ?>. Untuk mengubahnya, lepaskan atau hapus fakturnya dulu.</p>
+      </div>
+    <?php else: ?>
+      <div class="fakt" <?= $o['attr'] ?? '' ?>>
+        <label class="switch"><input type="checkbox" name="<?= e($o['name']) ?>" value="1" data-faktur <?= !empty($pair['label']) ? 'data-pair="' . e($pair['label']) . '"' : '' ?> <?= $on ? 'checked' : '' ?>><i></i><span><?= e($o['label']) ?></span></label>
+        <label class="f fakt__ppn" <?= $on ? '' : 'hidden' ?>><span><?= e($o['ppnLabel']) ?></span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($on && $ppn > 0 ? $money($ppn) : '') ?>" placeholder="<?= e($o['hint']) ?>"></label>
+        <?php if (!empty($pair['label'])): ?><p class="fakt__note"><?= icon('link', 13) ?> Tersambung dengan <?= e($pair['label']) ?>. PPN di sana ikut berubah bila diubah di sini.</p><?php endif; ?>
+      </div>
+    <?php endif;
+    return (string)ob_get_clean();
+}
+
 /** Formulir tambah/ubah biaya. */
 function render_expense_form(array $o): string
 {
@@ -134,10 +164,12 @@ function render_expense_form(array $o): string
         <label class="f"><span>Toko / vendor</span><input name="vendor" maxlength="150" value="<?= e($v('vendor')) ?>" placeholder="<?= e($o['vendorHint'] ?? 'Nama toko atau penyedia') ?>"></label>
       </div>
       <label class="f"><span>Keterangan</span><input name="description" maxlength="255" value="<?= e($v('description')) ?>" placeholder="<?= e($o['descHint'] ?? 'Untuk apa pengeluaran ini') ?>"></label>
-      <div class="fakt">
-        <label class="switch"><input type="checkbox" name="has_tax_invoice" value="1" data-faktur <?= $v('has_tax_invoice') ? 'checked' : '' ?>><i></i><span>Ada faktur pajak dari vendor PKP</span></label>
-        <label class="f fakt__ppn" <?= $v('has_tax_invoice') ? '' : 'hidden' ?>><span>PPN di faktur (Rp)</span><input name="ppn_amount" inputmode="numeric" data-rupiah data-ppn value="<?= e($v('has_tax_invoice') && (float)str_replace(['.', ','], ['', '.'], (string)$v('ppn_amount')) > 0 ? $money($v('ppn_amount')) : '') ?>" placeholder="otomatis 11/111 dari nominal"></label>
-      </div>
+      <?= render_faktur_toggle(
+          (bool)$v('has_tax_invoice'),
+          $v('ppn_amount'),
+          pair_info_for_expense($e),
+          ['name' => 'has_tax_invoice', 'label' => 'Ada faktur pajak dari vendor PKP', 'ppnLabel' => 'PPN di faktur (Rp)', 'hint' => 'otomatis 11/111 dari nominal']
+      ) ?>
       <label class="drop drop--sm" data-drop>
         <input type="file" name="receipt" accept=".pdf,.jpg,.jpeg,.png,.webp" capture="environment">
         <?= icon('image', 20) ?><b data-drop-label><?= !empty($e['file_path']) ? 'Ganti foto bon (opsional)' : 'Foto / scan bon (opsional)' ?></b><small>Bisa langsung memotret dari HP · foto otomatis dikompres</small>

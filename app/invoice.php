@@ -195,3 +195,239 @@ function store_fin_doc(?array $file, string $sub): array
     if ($f && !$err && str_starts_with((string)$f['mime'], 'image/')) optimize_stored_upload($f, 'bon');
     return [$f, $err];
 }
+
+/* =============================================================
+   Pasangan invoice masuk ↔ bon: PPN satu suara.
+   - Ada faktur masukan (menaut ke salah satunya) → PPN keduanya mengikuti faktur, terkunci.
+   - Belum ada faktur → bila toggle/PPN diubah di satu sisi, sisi lain ikut.
+     Angka PPN disalin bila nominal sama; bila beda, dihitung 11/111 dari nominal sendiri.
+   ============================================================= */
+
+/** Jumlah PPN faktur masukan untuk pasangan bon/invoice; null bila belum ada faktur. */
+function pair_faktur_ppn(?int $expenseId, ?int $invId): ?float
+{
+    if (!$expenseId && !$invId) return null;
+    $r = q_one("SELECT COUNT(*) n, COALESCE(SUM(ppn),0) s FROM tax_invoices WHERE direction = 'in' AND (expense_id = ? OR invoice_in_id = ?)", [$expenseId ?: 0, $invId ?: 0]);
+    return (int)$r['n'] > 0 ? (float)$r['s'] : null;
+}
+
+/** Label singkat sebuah invoice masuk / bon untuk pesan. */
+function pair_label_inv(array $i): string { return 'invoice ' . $i['vendor'] . ($i['number'] ? ' ' . $i['number'] : ''); }
+function pair_label_exp(array $e): string { return 'bon ' . ($e['vendor'] ?: ($e['description'] ?: 'biaya')) . ' ' . date('d/m', strtotime((string)$e['expense_date'])); }
+
+/** Info pasangan untuk formulir bon: ['label' => ..., 'faktur' => ?float] atau null. */
+function pair_info_for_expense(?array $e): ?array
+{
+    if (!$e || empty($e['id'])) return null;
+    $inv = q_one('SELECT * FROM invoices_in WHERE expense_id = ? LIMIT 1', [$e['id']]);
+    $fk = pair_faktur_ppn((int)$e['id'], $inv ? (int)$inv['id'] : null);
+    if (!$inv && $fk === null) return null;
+    return ['label' => $inv ? pair_label_inv($inv) : null, 'faktur' => $fk];
+}
+
+/** Info pasangan untuk formulir invoice masuk. */
+function pair_info_for_invin(?array $i): ?array
+{
+    if (!$i || empty($i['id'])) return null;
+    $e = $i['expense_id'] ? q_one('SELECT * FROM expenses WHERE id = ?', [$i['expense_id']]) : null;
+    $fk = pair_faktur_ppn($e ? (int)$e['id'] : null, (int)$i['id']);
+    if (!$e && $fk === null) return null;
+    return ['label' => $e ? pair_label_exp($e) : null, 'faktur' => $fk];
+}
+
+/** Terapkan faktur ke pasangan (dipanggil saat ada faktur). */
+function pair_apply_faktur(?int $expenseId, ?int $invId, float $fk): void
+{
+    if ($expenseId) q('UPDATE expenses SET has_tax_invoice = 1, ppn_amount = LEAST(amount, ?) WHERE id = ?', [$fk, $expenseId]);
+    if ($invId) q('UPDATE invoices_in SET ppn_amount = LEAST(amount, ?) WHERE id = ?', [$fk, $invId]);
+}
+
+/**
+ * Setelah bon diubah. $before = baris sebelum disimpan (null = bon baru).
+ * @return ?string pesan untuk pengguna
+ */
+function pair_sync_from_expense(int $eid, ?array $before): ?string
+{
+    $e = q_one('SELECT * FROM expenses WHERE id = ?', [$eid]);
+    if (!$e) return null;
+    $inv = q_one('SELECT * FROM invoices_in WHERE expense_id = ? LIMIT 1', [$eid]);
+    $fk = pair_faktur_ppn($eid, $inv ? (int)$inv['id'] : null);
+    if ($fk !== null) {
+        $want = min($fk, (float)$e['amount']);
+        $changed = !$e['has_tax_invoice'] || abs((float)$e['ppn_amount'] - $want) >= 1;
+        pair_apply_faktur($eid, $inv ? (int)$inv['id'] : null, $fk);
+        return $changed ? 'PPN bon tetap mengikuti faktur pajaknya (' . rupiah($fk) . '). Untuk mengubahnya, lepaskan atau hapus fakturnya dulu.' : null;
+    }
+    if (!$inv || !$before) return null;
+    $on = (bool)$e['has_tax_invoice'];
+    $wasOn = (bool)$before['has_tax_invoice'];
+    $ppnNow = $on ? (float)$e['ppn_amount'] : 0.0;
+    $ppnWas = $wasOn ? (float)$before['ppn_amount'] : 0.0;
+    if ($on === $wasOn && abs($ppnNow - $ppnWas) < 1) return null; // bagian PPN tidak diubah
+    $new = !$on ? 0.0 : (abs((float)$inv['amount'] - (float)$e['amount']) < 1 ? $ppnNow : ppn_included((float)$inv['amount']));
+    if (abs((float)$inv['ppn_amount'] - $new) < 1) return null;
+    q('UPDATE invoices_in SET ppn_amount = ? WHERE id = ?', [$new, $inv['id']]);
+    return 'PPN di ' . pair_label_inv($inv) . ' ikut ' . ($on ? 'disamakan: ' . rupiah($new) : 'dimatikan') . '.';
+}
+
+/** Setelah invoice masuk diubah. */
+function pair_sync_from_invin(int $iid, ?array $before): ?string
+{
+    $i = q_one('SELECT * FROM invoices_in WHERE id = ?', [$iid]);
+    if (!$i || !$i['expense_id']) return null;
+    $e = q_one('SELECT * FROM expenses WHERE id = ?', [$i['expense_id']]);
+    if (!$e) return null;
+    $fk = pair_faktur_ppn((int)$e['id'], $iid);
+    if ($fk !== null) { pair_apply_faktur((int)$e['id'], $iid, $fk); return null; }
+    if (!$before || abs((float)$before['ppn_amount'] - (float)$i['ppn_amount']) < 1) return null;
+    $on = (float)$i['ppn_amount'] > 0;
+    $new = !$on ? 0.0 : (abs((float)$e['amount'] - (float)$i['amount']) < 1 ? (float)$i['ppn_amount'] : ppn_included((float)$e['amount']));
+    if ((bool)$e['has_tax_invoice'] === $on && abs((float)$e['ppn_amount'] - $new) < 1) return null;
+    q('UPDATE expenses SET has_tax_invoice = ?, ppn_amount = ? WHERE id = ?', [$on ? 1 : 0, $new, $e['id']]);
+    return 'PPN di ' . pair_label_exp($e) . ' ikut ' . ($on ? 'disamakan: ' . rupiah($new) : 'dimatikan') . '.';
+}
+
+/** PPN efektif sebuah bon / invoice (0 bila tidak ber-PPN). */
+function pair_ppn_exp(array $e): float { return $e['has_tax_invoice'] ? (float)$e['ppn_amount'] : 0.0; }
+
+/**
+ * Daftar yang menunggu faktur masukan: invoice masuk & bon ber-PPN tanpa faktur.
+ * Pasangan invoice+bon dihitung satu baris. Juga pasangan yang PPN-nya beda (salah satu menyala).
+ * @return array<int,array> baris: kind(inv|exp), inv, exp, vendor, date, amount, ppn, ppnInv, ppnExp, mismatch, project_id, days
+ */
+function awaiting_faktur(string $pf = ''): array
+{
+    $pw = ''; $pp = [];
+    if ($pf === '0') $pw = ' AND x.project_id IS NULL';
+    elseif ($pf !== '') { $pw = ' AND x.project_id = ?'; $pp = [(int)$pf]; }
+    $out = [];
+    // 1) Invoice masuk tanpa faktur (berpasangan dengan bon atau tidak)
+    $invs = q_all("SELECT x.*, e.id e_id, e.expense_date e_date, e.amount e_amount, e.has_tax_invoice e_has, e.ppn_amount e_ppn, e.vendor e_vendor, e.description e_desc, pr.name project_name
+        FROM invoices_in x LEFT JOIN expenses e ON e.id = x.expense_id LEFT JOIN projects pr ON pr.id = x.project_id
+        WHERE NOT EXISTS (SELECT 1 FROM tax_invoices t WHERE t.direction = 'in' AND (t.invoice_in_id = x.id OR (x.expense_id IS NOT NULL AND t.expense_id = x.expense_id)))
+          AND (x.ppn_amount > 0 OR (e.id IS NOT NULL AND e.has_tax_invoice = 1 AND e.ppn_amount > 0))$pw
+        ORDER BY x.inv_date", $pp);
+    foreach ($invs as $r) {
+        $pi = (float)$r['ppn_amount'];
+        $pe = $r['e_id'] ? ($r['e_has'] ? (float)$r['e_ppn'] : 0.0) : null;
+        $out[] = [
+            'kind' => 'inv', 'inv' => (int)$r['id'], 'exp' => $r['e_id'] ? (int)$r['e_id'] : null,
+            'vendor' => $r['vendor'], 'number' => $r['number'], 'desc' => $r['description'], 'date' => $r['inv_date'],
+            'amount' => (float)$r['amount'], 'ppn' => max($pi, (float)$pe),
+            'ppnInv' => $pi, 'ppnExp' => $pe,
+            // Beda = satu menyala & satu mati, atau nominal sama tapi PPN-nya tidak sama
+            'mismatch' => $pe !== null && (($pi > 0) !== ($pe > 0) || (abs((float)$r['amount'] - (float)$r['e_amount']) < 1 && abs($pi - $pe) >= 1)),
+            'project_id' => $r['project_id'], 'project' => $r['project_name'],
+        ];
+    }
+    // 2) Bon ber-PPN tanpa faktur dan tanpa invoice masuk
+    $exps = q_all("SELECT x.*, pr.name project_name FROM expenses x LEFT JOIN projects pr ON pr.id = x.project_id
+        WHERE x.has_tax_invoice = 1 AND x.ppn_amount > 0
+          AND NOT EXISTS (SELECT 1 FROM invoices_in i WHERE i.expense_id = x.id)
+          AND NOT EXISTS (SELECT 1 FROM tax_invoices t WHERE t.direction = 'in' AND t.expense_id = x.id)$pw
+        ORDER BY x.expense_date", $pp);
+    foreach ($exps as $r) {
+        $out[] = [
+            'kind' => 'exp', 'inv' => null, 'exp' => (int)$r['id'],
+            'vendor' => $r['vendor'] ?: ($r['description'] ?: 'Bon'), 'number' => null, 'desc' => $r['description'], 'date' => $r['expense_date'],
+            'amount' => (float)$r['amount'], 'ppn' => (float)$r['ppn_amount'],
+            'ppnInv' => null, 'ppnExp' => (float)$r['ppn_amount'], 'mismatch' => false,
+            'project_id' => $r['project_id'], 'project' => $r['project_name'],
+        ];
+    }
+    $today = new DateTimeImmutable('today');
+    foreach ($out as &$o) $o['days'] = (int)$today->diff(new DateTimeImmutable($o['date']))->format('%a');
+    unset($o);
+    usort($out, fn($a, $b) => $b['days'] <=> $a['days']);
+    return $out;
+}
+
+/** Angka ringkasan invoice & faktur sebuah proyek (semua tahun). */
+function project_invoice_summary(int $pid): array
+{
+    $out = q_all("SELECT * FROM invoices_out WHERE project_id = ? AND status <> 'batal' ORDER BY inv_date DESC, seq DESC", [$pid]);
+    $paid = inv_paid_map(array_column($out, 'id'));
+    $s = ['out' => $out, 'paidMap' => $paid, 'tagih' => 0.0, 'terima' => 0.0, 'outLate' => 0];
+    foreach ($out as $o) {
+        $p = $paid[(int)$o['id']] ?? [];
+        $s['tagih'] += (float)$o['total'];
+        $s['terima'] += min((float)$o['total'], ($p['amount'] ?? 0) + ($p['pph'] ?? 0));
+        if (inv_state($o, $p)[0] === 'lewat') $s['outLate']++;
+    }
+    $s['piutang'] = max(0, $s['tagih'] - $s['terima']);
+    $s['in'] = q_all("SELECT i.*, (SELECT COUNT(*) FROM tax_invoices t WHERE t.direction = 'in' AND (t.invoice_in_id = i.id OR (i.expense_id IS NOT NULL AND t.expense_id = i.expense_id))) fk
+                      FROM invoices_in i WHERE i.project_id = ? ORDER BY i.inv_date DESC, i.id DESC", [$pid]);
+    $s['vendor'] = array_sum(array_map(fn($r) => (float)$r['amount'], $s['in']));
+    $unpaid = array_filter($s['in'], fn($r) => !$r['paid_date']);
+    $s['vendorOpen'] = array_sum(array_map(fn($r) => (float)$r['amount'], $unpaid));
+    $s['vendorOpenN'] = count($unpaid);
+    $s['ppnOut'] = (float)q_val("SELECT COALESCE(SUM(t.ppn),0) FROM tax_invoices t JOIN invoices_out o ON o.id = t.invoice_out_id WHERE t.direction = 'out' AND o.project_id = ?", [$pid]);
+    $s['ppnIn'] = (float)q_val("SELECT COALESCE(SUM(t.ppn),0) FROM tax_invoices t LEFT JOIN expenses e ON e.id = t.expense_id LEFT JOIN invoices_in ii ON ii.id = t.invoice_in_id
+                                WHERE t.direction = 'in' AND COALESCE(e.project_id, ii.project_id) = ?", [$pid]);
+    $aw = awaiting_faktur((string)$pid);
+    $s['await'] = count($aw);
+    $s['awaitPpn'] = array_sum(array_column($aw, 'ppn'));
+    $s['invNoFk'] = (int)q_val("SELECT COUNT(*) FROM invoices_out i WHERE i.project_id = ? AND i.status <> 'batal' AND i.ppn > 0 AND NOT EXISTS (SELECT 1 FROM tax_invoices t WHERE t.direction = 'out' AND t.invoice_out_id = i.id)", [$pid]);
+    return $s;
+}
+
+/** Tiga kotak ringkasan + (bila $full) daftar invoice keluar & masuk proyek. */
+function render_project_invoices(int $pid, bool $full = true): string
+{
+    $s = project_invoice_summary($pid);
+    $y = date('Y');
+    $lnk = fn($tab, $extra = '') => url('invoice.php?tab=' . $tab . '&tahun=' . $y . '&proyek=' . $pid . $extra);
+    ob_start(); ?>
+    <div class="pinv">
+      <a class="pinv__box" href="<?= $lnk('keluar') ?>">
+        <small><?= icon('receipt', 15) ?> Ditagih ke klien</small>
+        <b><?= rupiah($s['tagih']) ?></b>
+        <span>Diterima <?= rupiah($s['terima'], true) ?></span>
+        <span class="<?= $s['piutang'] > 0 ? 'pinv__warn' : 'pinv__ok' ?>"><?= $s['piutang'] > 0 ? 'Sisa piutang ' . rupiah($s['piutang'], true) . ($s['outLate'] ? ' · ' . $s['outLate'] . ' lewat tempo' : '') : ($s['out'] ? 'Lunas semua' : 'Belum ada invoice') ?></span>
+      </a>
+      <a class="pinv__box" href="<?= $lnk('masuk') ?>">
+        <small><?= icon('download', 15) ?> Tagihan vendor</small>
+        <b><?= rupiah($s['vendor']) ?></b>
+        <span><?= count($s['in']) ?> invoice masuk</span>
+        <span class="<?= $s['vendorOpenN'] ? 'pinv__warn' : 'pinv__ok' ?>"><?= $s['vendorOpenN'] ? $s['vendorOpenN'] . ' belum dibayar · ' . rupiah($s['vendorOpen'], true) : ($s['in'] ? 'Semua sudah dibayar' : 'Belum ada') ?></span>
+      </a>
+      <a class="pinv__box" href="<?= $lnk('fmasuk', $s['await'] ? '&lihat=tunggu' : '') ?>">
+        <small><?= icon('qr', 15) ?> Faktur pajak · PPN netto</small>
+        <b><?= rupiah($s['ppnOut'] - $s['ppnIn']) ?></b>
+        <span>Keluaran <?= rupiah($s['ppnOut'], true) ?> − masukan <?= rupiah($s['ppnIn'], true) ?></span>
+        <span class="<?= $s['await'] ? 'pinv__warn' : 'pinv__ok' ?>"><?= $s['await'] ? $s['await'] . ' menunggu faktur vendor · ±' . rupiah($s['awaitPpn'], true) : 'Tidak ada faktur yang ditunggu' ?><?= $s['invNoFk'] ? ' · ' . $s['invNoFk'] . ' invoice keluar belum berfaktur' : '' ?></span>
+      </a>
+    </div>
+    <?php if ($full): ?>
+    <div class="pinv__lists">
+      <section>
+        <div class="pinv__head"><h4>Invoice keluar <span class="count"><?= count($s['out']) ?></span></h4><a class="btn btn--ghost btn--sm" href="<?= url('invoice-form.php?proyek=' . $pid) ?>"><?= icon('plus', 15) ?> Buat</a></div>
+        <?php if (!$s['out']): ?><p class="muted small">Belum ada invoice keluar untuk proyek ini.</p><?php else: ?>
+        <ul class="xlist">
+          <?php foreach ($s['out'] as $o): [, $lbl, $cls] = inv_state($o, $s['paidMap'][(int)$o['id']] ?? []); ?>
+            <li class="xrow xrow--link"><a href="<?= url('invoice-lihat.php?id=' . $o['id']) ?>">
+              <div class="xrow__main"><b class="mono"><?= e($o['number']) ?></b><small><?= tgl($o['inv_date']) ?> · <?= e($o['client_name']) ?></small></div>
+              <div class="xrow__amt"><b><?= rupiah($o['total']) ?></b><small><span class="<?= $cls ?>"><?= e($lbl) ?></span></small></div>
+            </a></li>
+          <?php endforeach; ?>
+        </ul><?php endif; ?>
+      </section>
+      <section>
+        <div class="pinv__head"><h4>Invoice masuk <span class="count"><?= count($s['in']) ?></span></h4><a class="btn btn--ghost btn--sm" href="<?= url('invoice.php?tab=masuk&tahun=' . $y . '&proyek=' . $pid . '&baru=1') ?>#form-invin"><?= icon('plus', 15) ?> Catat</a></div>
+        <?php if (!$s['in']): ?><p class="muted small">Belum ada invoice masuk untuk proyek ini.</p><?php else: ?>
+        <ul class="xlist">
+          <?php foreach ($s['in'] as $r): [, $lbl, $cls] = invin_state($r); ?>
+            <li class="xrow xrow--link"><a href="<?= url('invoice.php?tab=masuk&tahun=' . date('Y', strtotime($r['inv_date'])) . '&proyek=' . $pid . '&edit=' . $r['id']) ?>#form-invin">
+              <div class="xrow__main"><b><?= e($r['vendor']) ?></b><small><?= tgl($r['inv_date']) ?><?= $r['number'] ? ' · ' . e($r['number']) : '' ?></small></div>
+              <div class="xrow__amt"><b><?= rupiah($r['amount']) ?></b><small>
+                <span class="<?= $cls ?>"><?= e($lbl) ?></span>
+                <?php if ((float)$r['ppn_amount'] > 0): ?><span class="tag <?= $r['fk'] ? 'tag--good' : 'tag--warn' ?>"><?= $r['fk'] ? 'Ada faktur' : 'Menunggu faktur' ?></span><?php endif; ?>
+              </small></div>
+            </a></li>
+          <?php endforeach; ?>
+        </ul><?php endif; ?>
+      </section>
+    </div>
+    <?php endif;
+    return (string)ob_get_clean();
+}

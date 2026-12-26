@@ -113,6 +113,12 @@
       wrap.hidden = !chk.checked;
       if (chk.checked && num(ppn) === 0) auto = true;
       fill();
+      // Tersambung dengan invoice/bon lain → mematikan PPN di sini ikut mematikan di sana
+      if (!chk.checked && chk.dataset.pair && window.ctuConfirm) {
+        window.ctuConfirm('PPN di ' + chk.dataset.pair + ' juga akan dimatikan saat disimpan.\n\nLanjutkan?', { title: 'Matikan PPN di keduanya?', ok: 'Ya, matikan', cancel: 'Batal', danger: false }).then(ok => {
+          if (!ok) { chk.checked = true; wrap.hidden = false; }
+        });
+      }
     });
     amt.addEventListener('input', fill);
     ppn.addEventListener('input', () => { auto = num(ppn) === 0; });
